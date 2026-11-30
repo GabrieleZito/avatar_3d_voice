@@ -1,0 +1,22 @@
+{
+  "ten": {
+    "predefined_graphs": [
+      {
+        "name": "avatar_3d_voice",
+        "auto_start": true,
+        "singleton": true,
+        "graph": {
+          "nodes": [
+            {
+              "type": "extension",
+              "name": "prosody_analyzer",
+              "addon": "prosody_analyzer_python",
+              "extension_group": "default"
+            }
+          ],
+          "connections": []
+        }
+      }
+    ]
+  }
+}

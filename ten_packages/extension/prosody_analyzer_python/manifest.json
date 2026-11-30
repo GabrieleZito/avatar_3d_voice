@@ -1,0 +1,132 @@
+{
+  "type": "extension",
+  "name": "prosody_analyzer_python",
+  "version": "0.11.77",
+  "display_name": {
+    "locales": {
+      "en-US": {
+        "content": "Prosody Analyzer (Python)"
+      },
+      "zh-CN": {
+        "content": "Python 韵律分析扩展"
+      },
+      "zh-TW": {
+        "content": "Python 韻律分析擴充"
+      },
+      "ja-JP": {
+        "content": "Python 韻律分析拡張"
+      },
+      "ko-KR": {
+        "content": "Python 운율 분석 확장"
+      }
+    }
+  },
+  "description": {
+    "locales": {
+      "en-US": {
+        "content": "Python TEN extension for streaming prosodic feature extraction with openSMILE"
+      },
+      "zh-CN": {
+        "content": "使用 openSMILE 提取韵律特征的 Python TEN 扩展"
+      },
+      "zh-TW": {
+        "content": "使用 openSMILE 擷取韻律特徵的 Python TEN 擴充"
+      },
+      "ja-JP": {
+        "content": "openSMILEで韻律特徴を抽出するPython TEN拡張"
+      },
+      "ko-KR": {
+        "content": "openSMILE로 운율 특징을 추출하는 Python TEN 확장"
+      }
+    }
+  },
+  "readme": {
+    "locales": {
+      "en-US": {
+        "import_uri": "docs/README.en-US.md"
+      },
+      "zh-CN": {
+        "import_uri": "docs/README.zh-CN.md"
+      },
+      "zh-TW": {
+        "import_uri": "docs/README.zh-TW.md"
+      },
+      "ja-JP": {
+        "import_uri": "docs/README.ja-JP.md"
+      },
+      "ko-KR": {
+        "import_uri": "docs/README.ko-KR.md"
+      }
+    }
+  },
+  "tags": [
+    "python",
+    "audio",
+    "prosody"
+  ],
+  "dependencies": [
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77"
+    }
+  ],
+  "package": {
+    "include": [
+      "manifest.json",
+      "property.json",
+      "*.py",
+      "pyproject.toml",
+      "tests/**.py",
+      "tests/pyproject.toml",
+      "tests/bin/*",
+      "requirements.txt",
+      "docs/**",
+      ".vscode/**"
+    ]
+  },
+  "api": {
+    "property": {
+      "properties": {
+        "window_seconds": {
+          "type": "float32"
+        },
+        "hop_seconds": {
+          "type": "float32"
+        }
+      }
+    },
+    "audio_frame_in": [
+      {
+        "name": "audio_frame"
+      }
+    ],
+    "data_out": [
+      {
+        "name": "prosody_features",
+        "property": {
+          "properties": {
+            "feature_set": {
+              "type": "string"
+            },
+            "sample_rate": {
+              "type": "int32"
+            },
+            "window_start_ms": {
+              "type": "int64"
+            },
+            "window_end_ms": {
+              "type": "int64"
+            },
+            "features_json": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "test": "tests/bin/start"
+  }
+}

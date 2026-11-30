@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "packages": [
+    {
+      "type": "system",
+      "name": "ten_runtime",
+      "version": "0.11.77",
+      "hash": "6c226bfeea47789be5ed26955c277df3db2ece6b238114845e122f90ea8e205d",
+      "supports": [
+        {
+          "os": "linux",
+          "arch": "x64"
+        }
+      ]
+    },
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77",
+      "hash": "0d859d88d5aa9a35a8f5011e99bbf1d5b6dbe1cc6b677d81ef9e85638ef8b647",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime"
+        },
+        {
+          "type": "addon_loader",
+          "name": "python_addon_loader"
+        }
+      ],
+      "supports": [
+        {
+          "os": "linux",
+          "arch": "x64"
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "name": "prosody_analyzer_python",
+      "version": "0.11.77",
+      "hash": "feb26ebbbeb27e6ca478c0aa0470545820ce921bf91afe8fe749c181c76f7f8f",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ]
+    },
+    {
+      "type": "addon_loader",
+      "name": "python_addon_loader",
+      "version": "0.11.77",
+      "hash": "1164ff385c0f962ad6486f3f193880a8f9d0030a9bcbab68c1dec646c5582fe3",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime"
+        },
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ],
+      "supports": [
+        {
+          "os": "linux",
+          "arch": "x64"
+        }
+      ]
+    }
+  ]
+}

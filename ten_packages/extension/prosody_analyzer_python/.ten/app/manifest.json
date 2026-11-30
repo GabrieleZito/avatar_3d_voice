@@ -1,0 +1,11 @@
+{
+  "type": "app",
+  "name": "app_for_standalone",
+  "version": "0.1.0",
+  "dependencies": [
+    {
+      "path": "../../"
+    }
+  ],
+  "dev_dependencies": []
+}

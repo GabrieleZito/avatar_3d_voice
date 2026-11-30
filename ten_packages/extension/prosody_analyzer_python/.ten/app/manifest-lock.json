@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "packages": [
+    {
+      "type": "extension",
+      "name": "unity_bridge_python",
+      "version": "0.11.77",
+      "hash": "cee7a64b1b97c9319743ef2563aad4141217b7086983b343ddc168369d8fd847",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ],
+      "path": "../../"
+    },
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77",
+      "hash": "0d859d88d5aa9a35a8f5011e99bbf1d5b6dbe1cc6b677d81ef9e85638ef8b647",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime"
+        },
+        {
+          "type": "addon_loader",
+          "name": "python_addon_loader"
+        }
+      ],
+      "supports": [
+        {
+          "os": "linux",
+          "arch": "x64"
+        }
+      ]
+    },
+    {
+      "type": "system",
+      "name": "ten_runtime",
+      "version": "0.11.77",
+      "hash": "6c226bfeea47789be5ed26955c277df3db2ece6b238114845e122f90ea8e205d",
+      "supports": [
+        {
+          "os": "linux",
+          "arch": "x64"
+        }
+      ]
+    },
+    {
+      "type": "addon_loader",
+      "name": "python_addon_loader",
+      "version": "0.11.77",
+      "hash": "1164ff385c0f962ad6486f3f193880a8f9d0030a9bcbab68c1dec646c5582fe3",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime"
+        },
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ],
+      "supports": [
+        {
+          "os": "linux",
+          "arch": "x64"
+        }
+      ]
+    }
+  ]
+}
