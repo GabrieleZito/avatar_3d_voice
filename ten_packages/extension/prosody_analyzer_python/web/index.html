@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prosody Analyzer</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+        color: #17212b;
+        background: #f3f6f8;
+      }
+      body { max-width: 960px; margin: 40px auto; padding: 0 20px; }
+      h1 { margin-bottom: 8px; }
+      p { color: #52616b; line-height: 1.5; }
+      .panel, .window { background: white; border: 1px solid #dce4e8; border-radius: 12px; padding: 20px; margin: 18px 0; }
+      .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+      input, button { font: inherit; }
+      button { border: 0; border-radius: 8px; padding: 10px 16px; background: #176b87; color: white; cursor: pointer; }
+      button:disabled { opacity: .5; cursor: wait; }
+      .meta, .status { font-size: .92rem; color: #52616b; }
+      .status.error { color: #a52d2d; }
+      .window h2 { font-size: 1rem; margin: 0 0 14px; }
+      .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 14px 0; }
+      .card { background: #f3f6f8; border-radius: 8px; padding: 12px; }
+      .card strong { display: block; font-size: 1.15rem; margin-top: 4px; }
+      .label { color: #63737d; font-size: .82rem; }
+      details { margin-top: 12px; }
+      table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: 10px; }
+      th, td { text-align: left; border-bottom: 1px solid #e6ecef; padding: 6px; }
+      td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+      .empty { color: #687984; padding: 16px 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Prosody Analyzer</h1>
+    <p>Carica un WAV PCM signed 16-bit. Il server estrae le feature eGeMAPSv02 in finestre di 2 secondi con passo di 1 secondo.</p>
+    <section class="panel">
+      <div class="controls">
+        <input id="audio-file" type="file" accept=".wav,audio/wav" />
+        <button id="analyze" disabled>Analizza</button>
+      </div>
+      <p id="file-meta" class="meta">Seleziona un file WAV di almeno 2 secondi.</p>
+      <p id="status" class="status" role="status"></p>
+    </section>
+    <section id="results" aria-live="polite"></section>
+
+    <script>
+      const fileInput = document.querySelector("#audio-file");
+      const analyzeButton = document.querySelector("#analyze");
+      const fileMeta = document.querySelector("#file-meta");
+      const status = document.querySelector("#status");
+      const results = document.querySelector("#results");
+
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files[0];
+        analyzeButton.disabled = !file;
+        results.replaceChildren();
+        status.textContent = "";
+        status.className = "status";
+        fileMeta.textContent = file
+          ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB`
+          : "Seleziona un file WAV di almeno 2 secondi.";
+      });
+
+      analyzeButton.addEventListener("click", async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+        analyzeButton.disabled = true;
+        status.textContent = "Analisi in corso…";
+        status.className = "status";
+        results.replaceChildren();
+        try {
+          const response = await fetch("/api/analyze", {
+            method: "POST",
+            headers: { "Content-Type": "audio/wav" },
+            body: file,
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Errore durante l’analisi.");
+          renderResults(data);
+          status.textContent = `${data.windows.length} finestre · ${data.sample_rate} Hz · ${data.feature_set}`;
+        } catch (error) {
+          status.textContent = error.message;
+          status.className = "status error";
+        } finally {
+          analyzeButton.disabled = false;
+        }
+      });
+
+      function renderResults(data) {
+        const fragment = document.createDocumentFragment();
+        data.windows.forEach((window, index) => {
+          const section = document.createElement("article");
+          section.className = "window";
+          const title = document.createElement("h2");
+          title.textContent = `Finestra ${index + 1} · ${window.start_seconds.toFixed(1)}–${window.end_seconds.toFixed(1)} s`;
+          section.append(title);
+
+          const entries = Object.entries(window.features);
+          const pitch = entries.find(([name]) => name.includes("F0semitone") && name.endsWith("_amean"));
+          const loudness = entries.find(([name]) => name.includes("equivalentSoundLevel"));
+          const jitter = entries.find(([name]) => name.includes("jitterLocal") && name.endsWith("_amean"));
+          const shimmer = entries.find(([name]) => name.includes("shimmerLocaldB") && name.endsWith("_amean"));
+          const cards = document.createElement("div");
+          cards.className = "cards";
+          [
+            ["F0 medio (semitoni)", pitch],
+            ["Livello sonoro equivalente", loudness],
+            ["Jitter locale", jitter],
+            ["Shimmer locale (dB)", shimmer],
+          ].forEach(([label, entry]) => {
+            const card = document.createElement("div");
+            card.className = "card";
+            card.innerHTML = `<span class="label">${label}</span><strong>${formatValue(entry?.[1])}</strong>`;
+            cards.append(card);
+          });
+          section.append(cards);
+
+          const details = document.createElement("details");
+          const summary = document.createElement("summary");
+          summary.textContent = `Tutte le ${entries.length} feature`;
+          details.append(summary);
+          const table = document.createElement("table");
+          const body = document.createElement("tbody");
+          entries.forEach(([name, value]) => {
+            const row = document.createElement("tr");
+            const key = document.createElement("td");
+            const val = document.createElement("td");
+            key.textContent = name;
+            val.textContent = formatValue(value);
+            row.append(key, val);
+            body.append(row);
+          });
+          table.append(body);
+          details.append(table);
+          section.append(details);
+          fragment.append(section);
+        });
+        results.append(fragment);
+      }
+
+      function formatValue(value) {
+        return typeof value === "number" && Number.isFinite(value) ? value.toFixed(3) : "—";
+      }
+    </script>
+  </body>
+</html>

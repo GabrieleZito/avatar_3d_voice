@@ -82,12 +82,19 @@
       "tests/bin/*",
       "requirements.txt",
       "docs/**",
+      "web/**",
       ".vscode/**"
     ]
   },
   "api": {
     "property": {
       "properties": {
+        "role": {
+          "type": "string"
+        },
+        "port": {
+          "type": "int32"
+        },
         "window_seconds": {
           "type": "float32"
         },
@@ -99,6 +106,25 @@
     "audio_frame_in": [
       {
         "name": "audio_frame"
+      }
+    ],
+    "audio_frame_out": [
+      {
+        "name": "audio_frame"
+      }
+    ],
+    "data_in": [
+      {
+        "name": "prosody_features",
+        "property": {
+          "properties": {
+            "feature_set": { "type": "string" },
+            "sample_rate": { "type": "int32" },
+            "window_start_ms": { "type": "int64" },
+            "window_end_ms": { "type": "int64" },
+            "features_json": { "type": "string" }
+          }
+        }
       }
     ],
     "data_out": [

@@ -9,12 +9,56 @@
           "nodes": [
             {
               "type": "extension",
+              "name": "audio_upload",
+              "addon": "prosody_analyzer_python",
+              "extension_group": "default",
+              "property": {
+                "role": "file_source",
+                "port": 8000,
+                "window_seconds": 2.0,
+                "hop_seconds": 1.0
+              }
+            },
+            {
+              "type": "extension",
               "name": "prosody_analyzer",
               "addon": "prosody_analyzer_python",
-              "extension_group": "default"
+              "extension_group": "default",
+              "property": {
+                "role": "analyzer",
+                "window_seconds": 2.0,
+                "hop_seconds": 1.0
+              }
             }
           ],
-          "connections": []
+          "connections": [
+            {
+              "extension": "audio_upload",
+              "audio_frame": [
+                {
+                  "name": "audio_frame",
+                  "dest": [
+                    {
+                      "extension": "prosody_analyzer"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "prosody_analyzer",
+              "data": [
+                {
+                  "name": "prosody_features",
+                  "dest": [
+                    {
+                      "extension": "audio_upload"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       }
     ]
