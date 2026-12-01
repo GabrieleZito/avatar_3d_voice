@@ -108,11 +108,6 @@
         "name": "audio_frame"
       }
     ],
-    "audio_frame_out": [
-      {
-        "name": "audio_frame"
-      }
-    ],
     "data_in": [
       {
         "name": "prosody_features",
@@ -125,6 +120,11 @@
             "features_json": { "type": "string" }
           }
         }
+      }
+    ],
+    "audio_frame_out": [
+      {
+        "name": "audio_frame"
       }
     ],
     "data_out": [

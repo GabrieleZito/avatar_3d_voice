@@ -9,64 +9,40 @@
           "nodes": [
             {
               "type": "extension",
-              "name": "audio_upload",
-              "addon": "prosody_analyzer_python",
-              "extension_group": "default",
-              "property": {
-                "role": "file_source",
-                "port": 8000,
-                "window_seconds": 2.0,
-                "hop_seconds": 1.0
-              }
-            },
-            {
-              "type": "extension",
               "name": "prosody_analyzer",
               "addon": "prosody_analyzer_python",
               "extension_group": "default",
               "property": {
                 "role": "analyzer",
-                "window_seconds": 2.0,
-                "hop_seconds": 1.0
+                "hop_seconds": 1.0,
+                "window_seconds": 2.0
               }
             },
             {
               "type": "extension",
-              "name": "WebSocket Audio",
+              "name": "websocket_audio",
               "addon": "websocket_server",
+              "extension_group": "default",
               "property": {
+                "port": 8765,
+                "params": {},
+                "dump": false,
                 "bytes_per_sample": 2,
                 "channels": 1,
-                "host": "0.0.0.0",
-                "sample_rate": 16000,
-                "dump": false,
-                "params": {},
-                "port": 8765
+                "host": "127.0.0.1",
+                "sample_rate": 16000
               }
             }
           ],
           "connections": [
             {
-              "extension": "audio_upload",
+              "extension": "websocket_audio",
               "audio_frame": [
                 {
-                  "name": "audio_frame",
+                  "name": "pcm_frame",
                   "dest": [
                     {
                       "extension": "prosody_analyzer"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "extension": "prosody_analyzer",
-              "data": [
-                {
-                  "name": "prosody_features",
-                  "dest": [
-                    {
-                      "extension": "audio_upload"
                     }
                   ]
                 }
