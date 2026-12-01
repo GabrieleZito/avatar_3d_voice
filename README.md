@@ -16,6 +16,14 @@ tman run start
 
 `bin/start` individua automaticamente la libreria condivisa (`libpython`) dell'interprete `python3` attivo. Se vuoi indicarne una specifica, puoi continuare a impostare `TEN_PYTHON_LIB_PATH` prima dell'avvio.
 
+Per Deepgram, crea un file `.env` nella cartella principale del progetto:
+
+```bash
+DEEPGRAM_API_KEY='la_tua_chiave'
+```
+
+`bin/start` carica questo file automaticamente; `.env` è escluso da Git.
+
 ## Ingresso da Unity
 
 Il grafo avvia `websocket_server` su `ws://127.0.0.1:8765` e inoltra l'audio ricevuto al prosody analyzer come TEN `AudioFrame` sulla porta `pcm_frame`. Il server accetta audio PCM signed 16-bit little-endian, 16 kHz mono, sia in un messaggio WebSocket binario (byte PCM grezzi) sia in JSON con il PCM codificato in Base64:
@@ -55,6 +63,10 @@ I messaggi JSON di percezione (per esempio `lrasd`, `engagement` o `head_pose`) 
 
 Il prosody analyzer riceve soltanto l'audio. La porta `unity_perception` è disponibile per collegare in seguito un modulo dedicato ai segnali non audio.
 
+## Event manager
+
+`perception_event_manager_python` raccoglie i JSON Unity (`head_pose`, `lrasd`, `engagement`), le trascrizioni Deepgram e le feature di prosodia. Li normalizza in messaggi `conversation_event` con `event_id`, `event_type`, `timestamp_ms`, `source`, `sequence` e `data_json`. L'uscita è pronta per il Dialogue Manager; finché non viene collegato, TEN può segnalare che `conversation_event` non ha una destinazione.
+
 Per avviare l'interfaccia grafica
 
 ```bash
@@ -78,3 +90,5 @@ Estensioni installate:
 
 - `websocket_server` - server WebSocket locale per audio Unity e messaggi JSON
 - `prosody_analyzer_python` - analizza l'audio con openSMILE
+- `deepgram_asr_python` - trascrive l'audio
+- `perception_event_manager_python` - normalizza gli eventi percettivi

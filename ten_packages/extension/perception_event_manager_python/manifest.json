@@ -1,0 +1,73 @@
+{
+  "type": "extension",
+  "name": "perception_event_manager_python",
+  "version": "0.11.77",
+  "display_name": {
+    "locales": {
+      "en-US": {
+        "content": "Perception Event Manager"
+      }
+    }
+  },
+  "description": {
+    "locales": {
+      "en-US": {
+        "content": "Normalizes Unity perception, ASR, and prosody data into conversation events"
+      }
+    }
+  },
+  "dependencies": [
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77"
+    }
+  ],
+  "package": {
+    "include": [
+      "manifest.json",
+      "property.json",
+      "*.py",
+      "pyproject.toml",
+      "requirements.txt",
+      "docs/**"
+    ]
+  },
+  "api": {
+    "data_in": [
+      { "name": "unity_perception" },
+      { "name": "pcm_frame" },
+      { "name": "asr_result" },
+      { "name": "prosody_features" },
+      { "name": "asr_finalize_end" },
+      { "name": "connected" },
+      { "name": "connection_status_changed" },
+      { "name": "disconnected" },
+      { "name": "error" },
+      { "name": "metrics" },
+      { "name": "provide_features" }
+    ],
+    "data_out": [
+      {
+        "name": "conversation_event",
+        "property": {
+          "properties": {
+            "event_id": { "type": "string" },
+            "event_type": { "type": "string" },
+            "timestamp_ms": { "type": "int64" },
+            "source": { "type": "string" },
+            "sequence": { "type": "int64" },
+            "data_json": { "type": "string" }
+          }
+        }
+      }
+    ],
+    "cmd_in": [],
+    "cmd_out": [],
+    "audio_frame_in": [],
+    "audio_frame_out": []
+  },
+  "scripts": {
+    "test": "tests/bin/start"
+  }
+}

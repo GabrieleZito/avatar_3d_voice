@@ -4,7 +4,14 @@ set -e
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-export PYTHONPATH=ten_packages/system/ten_runtime_python/lib:ten_packages/system/ten_runtime_python/interface
+# Load project-local secrets and settings for the app process.
+if [[ -f .env ]]; then
+  set -a
+  source .env
+  set +a
+fi
+
+export PYTHONPATH=ten_packages/system/ten_runtime_python/lib:ten_packages/system/ten_runtime_python/interface:ten_packages/system/ten_ai_base/interface${PYTHONPATH:+:$PYTHONPATH}
 
 # TEN's Python addon loader needs the shared library for the Python interpreter
 # used to launch this app. Resolve it from that interpreter when not configured.

@@ -42,6 +42,13 @@
                   "language": "it"
                 }
               }
+            },
+            {
+              "type": "extension",
+              "name": "perception_event_manager",
+              "addon": "perception_event_manager_python",
+              "extension_group": "default",
+              "property": {}
             }
           ],
           "connections": [
@@ -56,6 +63,106 @@
                     },
                     {
                       "extension": "deepgram_asr"
+                    }
+                  ]
+                }
+              ],
+              "data": [
+                {
+                  "name": "unity_perception",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "pcm_frame",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "prosody_analyzer",
+              "data": [
+                {
+                  "name": "prosody_features",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "deepgram_asr",
+              "data": [
+                {
+                  "name": "asr_result",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "asr_finalize_end",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "connected",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "connection_status_changed",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "disconnected",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "error",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "metrics",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "provide_features",
+                  "dest": [
+                    {
+                      "extension": "perception_event_manager"
                     }
                   ]
                 }
