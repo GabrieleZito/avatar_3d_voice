@@ -1,0 +1,1184 @@
+#
+# This file is part of TEN Framework, an open source project.
+# Licensed under the Apache License, Version 2.0.
+# See the LICENSE file for more information.
+#
+from abc import ABC, abstractmethod
+import asyncio
+from enum import Enum
+import json
+import time
+import traceback
+from typing import final
+import uuid
+
+from opentelemetry import context as otel_context, trace
+
+from .otel.propagation import use_otel_context
+from .helper import AsyncQueue
+from .features import send_provide_features
+from .message import (
+    ModuleConnectionStatus,
+    ModuleConnectionStatusChanged,
+    ModuleError,
+    ModuleErrorVendorInfo,
+    ModuleMetricKey,
+    ModuleMetrics,
+    ModuleType,
+    TTSAudioEndReason,
+)
+
+from .struct import TTSFlush, TTSTextInput, TTSTextResult
+from .otel import InstrumentedExtension
+from ten_runtime import (
+    Data,
+)
+from ten_runtime.async_ten_env import AsyncTenEnv
+from ten_runtime.audio_frame import AudioFrame, AudioFrameDataFmt
+from ten_runtime.cmd import Cmd
+from ten_runtime.cmd_result import CmdResult, StatusCode
+from ten_ai_base.const import (
+    DATA_OUT_CONNECTION_STATUS_CHANGED,
+    LOG_CATEGORY_VENDOR,
+    LOG_CATEGORY_KEY_POINT,
+    LOG_CATEGORY_TRANSCRIPTS,
+    VENDOR_METADATA_KEY,
+)
+from ten_ai_base.utils import redact_json
+
+DATA_TTS_TEXT_INPUT = "tts_text_input"
+DATA_TTS_TEXT_RESULT = "tts_text_result"
+DATA_FLUSH = "tts_flush"
+DATA_FLUSH_RESULT = "tts_flush_end"
+CMD_UPDATE_CONFIGS = "update_configs"
+
+
+class RequestState(Enum):
+    """
+    Request lifecycle states:
+    - QUEUED: Request received and queued, waiting for processing
+    - PROCESSING: Actively processing text chunks (before text_input_end)
+    - FINALIZING: All text received (text_input_end=True), generating final audio
+    - COMPLETED: Terminal state - request finished (check TTSAudioEndReason for completion reason)
+    """
+
+    QUEUED = "queued"
+    PROCESSING = "processing"
+    FINALIZING = "finalizing"
+    COMPLETED = "completed"
+
+
+class AsyncTTS2BaseExtension(InstrumentedExtension, ABC):
+    """
+    Base class for implementing a Text-to-Speech Extension.
+    This class provides a basic implementation for converting text to speech.
+    It automatically handles the processing of tts requests.
+    Use begin_send_audio_out, send_audio_out, end_send_audio_out to send the audio data to the output.
+    Override on_request_tts to implement the TTS logic.
+    """
+
+    # Create the queue for message processing
+    otel_instrumentation_name = "ten_ai_base.tts2"
+    otel_session_name = "tts.session"
+
+    def __init__(self, name: str):
+        super().__init__(name)
+        self.ten_env: AsyncTenEnv = None  # type: ignore
+        self.input_queue = AsyncQueue()
+        self.current_task = None
+        self.loop_task = None
+        self.leftover_bytes = b""
+        self.session_id = None
+        self.metadatas = {}
+        self._flush_complete_event = (
+            asyncio.Event()
+        )  # allow get after flush is complete
+        self._flush_complete_event.set()  # Initially allow gets
+        self._put_lock = asyncio.Lock()  # Protect put operations from race conditions
+
+        # State machine for request lifecycle management
+        self.request_states: dict[str, RequestState] = {}
+        # Tracks which request is currently being processed by the queue
+        # None means no active request, allowing new requests to start
+        # Reset to None when request completes (in finish_request) or flush occurs
+        self._processing_request_id: str | None = None
+
+        # Buffer for messages from different request_ids (to handle interleaved requests)
+        # Key: request_id, Value: list of buffered messages for that request
+        # Messages are buffered when they arrive while a different request is being processed
+        self._pending_messages: dict[str, list[TTSTextInput]] = {}
+
+        # metrics every 5 seconds
+        self.output_characters = 0
+        self.input_characters = 0
+        self.recv_audio_duration = 0
+        self.recv_audio_chunks_len = 0
+        # metrics for request level
+        self.total_output_characters = 0
+        self.total_input_characters = 0
+        self.total_recv_audio_duration = 0
+        self.total_recv_audio_chunks_len = 0
+
+        # Tracks which request_id's audio is currently being sent
+        # Set in send_tts_audio_start(), reset in send_tts_audio_end() and flush
+        # Used by send_tts_audio_data() to attach correct metadata to audio frames
+        self.current_audio_request_id = None
+        self._connection_status = ModuleConnectionStatus.DISCONNECTED
+        self._connection_lock = asyncio.Lock()
+        # A queue consumer does not inherit the producer's contextvars.
+        self._request_traces: dict[
+            str, tuple[trace.Span | None, otel_context.Context]
+        ] = {}
+
+    def _begin_request_trace(self, request_id: str) -> None:
+        parent = otel_context.Context()
+        span = None
+        try:
+            parent = otel_context.get_current()
+            span = trace.get_tracer("ten_ai_base.tts2").start_span(
+                "tts.synthesis",
+                context=parent,
+                attributes={"tts.request_id": request_id},
+            )
+            # No SDK provider: keep the incoming span and baggage intact.
+            if span.get_span_context().is_valid:
+                parent = trace.set_span_in_context(span, parent)
+        except Exception:  # noqa: BLE001, S110 - tracing is best-effort.
+            pass
+        self._request_traces[request_id] = (span, parent)
+        self._add_request_span_event(
+            request_id,
+            "tts.request.received",
+            attributes={"tts.request_id": request_id},
+        )
+
+    def _request_context(self, request_id: str | None) -> otel_context.Context:
+        request = self._request_traces.get(request_id)
+        if request is not None:
+            return request[1]
+        try:
+            return otel_context.get_current()
+        except Exception:  # noqa: BLE001 - tracing is best-effort.
+            return otel_context.Context()
+
+    def _end_request_trace(
+        self, request_id: str, outcome: str, *, retain_context: bool = False,
+    ) -> None:
+        request = self._request_traces.get(request_id)
+        if request is None:
+            return
+        if retain_context:
+            # Providers may emit usage data after audio_end and before cleanup.
+            self._request_traces[request_id] = (None, request[1])
+        else:
+            self._request_traces.pop(request_id)
+        span = request[0]
+        if span is None:
+            return
+        try:
+            span.set_attribute("tts.request.outcome", outcome)
+            if outcome == "error":
+                span.set_status(trace.StatusCode.ERROR)
+        except Exception:  # noqa: BLE001, S110 - tracing is best-effort.
+            pass
+        finally:
+            try:
+                span.end()
+            except Exception:  # noqa: BLE001, S110 - tracing is best-effort.
+                pass
+
+    def _end_request_traces(self, outcome: str) -> None:
+        for request_id in list(self._request_traces):
+            self._end_request_trace(request_id, outcome)
+
+    def _add_request_span_event(
+        self,
+        request_id: str | None,
+        name: str,
+        attributes: dict,
+    ) -> None:
+        request = self._request_traces.get(request_id) if request_id else None
+        if request_id:
+            attributes = {**attributes, "tts.request_id": request_id}
+        self.add_otel_span_event(
+            name,
+            attributes=attributes,
+            span=request[0] if request else None,
+        )
+
+    async def _send_request_data(self, data: Data, request_id: str | None) -> None:
+        with use_otel_context(self._request_context(request_id)):
+            await self.ten_env.send_data(data)
+
+    def _can_transition_to(self, request_id: str, new_state: RequestState) -> bool:
+        """Check if state transition is valid."""
+        current_state = self.request_states.get(request_id)
+        if current_state is None:
+            # No current state, can transition to QUEUED
+            return new_state == RequestState.QUEUED
+
+        # Define valid state transitions
+        valid_transitions = {
+            RequestState.QUEUED: [RequestState.PROCESSING, RequestState.COMPLETED],
+            RequestState.PROCESSING: [RequestState.FINALIZING, RequestState.COMPLETED],
+            RequestState.FINALIZING: [RequestState.COMPLETED],
+            RequestState.COMPLETED: [],  # Terminal state, no transitions allowed
+        }
+
+        return new_state in valid_transitions.get(current_state, [])
+
+    def _transition_state(
+        self, request_id: str, new_state: RequestState, reason: str = ""
+    ) -> bool:
+        """
+        Transition request to a new state with validation and logging.
+        Returns True if transition succeeded, False otherwise.
+        """
+        current_state = self.request_states.get(request_id)
+
+        if not self._can_transition_to(request_id, new_state):
+            self.ten_env.log_warn(
+                f"Invalid state transition for request {request_id}: "
+                f"{current_state.value if current_state else 'None'} -> {new_state.value}"
+            )
+            return False
+
+        self.request_states[request_id] = new_state
+        log_msg = f"Request {request_id} state: {current_state.value if current_state else 'None'} -> {new_state.value}"
+        if reason:
+            log_msg += f" (reason: {reason})"
+        self.ten_env.log_info(log_msg, category=LOG_CATEGORY_KEY_POINT)
+        return True
+
+    def _cleanup_completed_states(self) -> None:
+        """
+        Clean up old COMPLETED states to prevent unbounded memory growth.
+
+        This is called when a new request arrives to ensure we don't accumulate
+        COMPLETED states indefinitely. Flush operation will also clear all states.
+        """
+        completed_ids = [
+            req_id
+            for req_id, state in self.request_states.items()
+            if state == RequestState.COMPLETED
+        ]
+
+        if completed_ids:
+            for req_id in completed_ids:
+                self.request_states.pop(req_id, None)
+                # Metadata should already be cleaned up, but defensive cleanup
+                self.metadatas.pop(req_id, None)
+
+            self.ten_env.log_debug(
+                f"Cleaned up {len(completed_ids)} COMPLETED states: {completed_ids}"
+            )
+
+    async def on_init(self, ten_env: AsyncTenEnv) -> None:
+        await super().on_init(ten_env)
+        self.ten_env = ten_env
+
+    async def on_start(self, ten_env: AsyncTenEnv) -> None:
+        await super().on_start(ten_env)
+        self.start_otel_session_span(
+            self.otel_session_name,
+            attributes={"ten.span.long_running": True},
+        )
+        vendor = self.vendor()
+        features = {
+            "tts.vendor": vendor,
+            "tts_vendor": vendor,
+        }
+        model = redact_json(self.vendor_metadata() or {}).get("model")
+        if isinstance(model, str) and model:
+            features["tts_model"] = model
+
+        await send_provide_features(
+            ten_env,
+            features,
+        )
+        if self.loop_task is None:
+            self.loop = asyncio.get_event_loop()
+            self.loop_task = self.loop.create_task(self._process_input_queue(ten_env))
+
+    async def on_stop(self, ten_env: AsyncTenEnv) -> None:
+        try:
+            # send laster time before stop
+            await self.send_usage_metrics()
+            await self.on_disconnected(code=0, message="stopped")
+            await super().on_stop(ten_env)
+            await self._flush_input_items()
+            if self.loop_task:
+                self.loop_task.cancel()
+            await self.input_queue.put(None)  # Signal the loop to stop processing
+        finally:
+            self._end_request_traces("interrupted")
+            self.end_otel_connection_span()
+            self.end_otel_session_span()
+
+    async def on_deinit(self, ten_env: AsyncTenEnv) -> None:
+        try:
+            await super().on_deinit(ten_env)
+        finally:
+            self._end_request_traces("interrupted")
+            self.end_otel_connection_span()
+            self.end_otel_session_span()
+
+    async def on_cmd(self, ten_env: AsyncTenEnv, cmd: Cmd) -> None:
+        cmd_name = cmd.get_name()
+        ten_env.log_info(f"on_cmd: {cmd_name}")
+
+        if cmd_name == CMD_UPDATE_CONFIGS:
+            try:
+                content, err = cmd.get_property_to_json("")
+                if err:
+                    raise RuntimeError(f"Failed to get cmd property: {err}")
+
+                configs = json.loads(content)
+                await self.update_configs(configs)
+
+                cmd_result = CmdResult.create(StatusCode.OK, cmd)
+                await ten_env.return_result(cmd_result)
+            except Exception as e:
+                ten_env.log_error(f"update_configs failed: {e}")
+                cmd_result = CmdResult.create(StatusCode.ERROR, cmd)
+                cmd_result.set_property_from_json("", json.dumps({"message": str(e)}))
+                await ten_env.return_result(cmd_result)
+        else:
+            cmd_result = CmdResult.create(StatusCode.OK, cmd)
+            await ten_env.return_result(cmd_result)
+
+    async def on_data(self, ten_env: AsyncTenEnv, data: Data) -> None:
+        # Get the necessary properties
+        data_name = data.get_name()
+        ten_env.log_debug(f"on_data:{data_name}")
+
+        if data.get_name() == DATA_TTS_TEXT_INPUT:
+            data_payload, err = data.get_property_to_json("")
+            if err:
+                raise RuntimeError(f"Failed to get data payload: {err}")
+
+            try:
+                t = TTSTextInput.model_validate_json(data_payload)
+                self.ten_env.log_info(
+                    f"on_data tts_text_input:  {t}",
+                    category=LOG_CATEGORY_TRANSCRIPTS,
+                )
+            except Exception as e:
+                ten_env.log_warn(f"invalid data {data_name} payload, err {e}")
+                return
+
+            # Start an asynchronous task for handling tts
+            # Wait for queue to be flushed before allowing new items to be queued
+            # Use lock to prevent race condition between wait and put
+            async with self._put_lock:
+                await self._flush_complete_event.wait()
+
+                # Record QUEUED state after flush check to avoid race condition
+                # This ensures metadata is set atomically with queue put operation
+                if t.request_id not in self.request_states:
+                    # Clean up old COMPLETED states to prevent unbounded growth
+                    self._cleanup_completed_states()
+
+                    self._transition_state(
+                        t.request_id, RequestState.QUEUED, "request received"
+                    )
+                    self._begin_request_trace(t.request_id)
+                    if t.metadata:
+                        self.metadatas[t.request_id] = t.metadata
+
+                self.ten_env.log_debug(f"on_data tts_text_input put to queue")
+                await self.input_queue.put(t)
+        if data.get_name() == DATA_FLUSH:
+            data_payload, err = data.get_property_to_json("")
+            if err:
+                raise RuntimeError(f"Failed to get data payload: {err}")
+
+            try:
+                t = TTSFlush.model_validate_json(data_payload)
+            except Exception as e:
+                ten_env.log_warn(f"invalid data {data_name} payload, err {e}")
+                return
+            ten_env.log_info(
+                f"receive tts_flush {data_payload} ",
+                category=LOG_CATEGORY_KEY_POINT,
+            )
+            # Use lock to prevent concurrent flush operations
+            try:
+                # Set flushing state to block put operations
+                async with self._put_lock:
+                    self._flush_complete_event.clear()
+
+                await self._flush_input_items()
+
+                flush_result = Data.create(DATA_FLUSH_RESULT)
+                json_data = json.dumps(
+                    {
+                        "flush_id": t.flush_id,
+                        "metadata": t.metadata,
+                    }
+                )
+                flush_result.set_property_from_json(None, json_data)
+
+                ten_env.log_info(
+                    f"send tts_flush_end {json_data}",
+                    category=LOG_CATEGORY_KEY_POINT,
+                )
+                await ten_env.send_data(flush_result)
+
+                # Complete flush process - allow get operations to resume
+                self._flush_complete_event.set()
+                ten_env.log_debug("on_data sent flush result")
+            except Exception as e:
+                # Ensure events are set even if flush fails
+                self._flush_complete_event.set()
+                ten_env.log_error(f"Flush operation failed: {e}")
+                raise
+
+    async def _flush_input_items(self):
+        """Flushes the queue and cancels the current task."""
+        try:
+            # Flush the queue
+            await self.input_queue.flush()
+
+            # Clear buffered messages from different request_ids
+            self._pending_messages.clear()
+
+            # Cancel the current task if one is running
+            if self._processing_request_id:
+                current_id = self._processing_request_id
+                current_state = self.request_states.get(current_id)
+
+                if current_state and current_state != RequestState.COMPLETED:
+                    self.ten_env.log_info(
+                        f"Cancelling current request {current_id} in state {current_state.value}",
+                        category=LOG_CATEGORY_KEY_POINT,
+                    )
+
+                    await self._cancel_current_task()
+
+                    # Call cancel_tts() - subclass should send audio_end with reason=INTERRUPTED
+                    # Note: Subclass should NOT call finish_request(), state cleanup is handled below
+                    with use_otel_context(self._request_context(current_id)):
+                        await self.cancel_tts()
+
+            # Clear all request states and metadata
+            # This handles both the current request and any queued requests
+            self.request_states.clear()
+            self.metadatas.clear()
+
+            # Reset processing request ID and current audio request ID
+            self._processing_request_id = None
+            self.current_audio_request_id = None
+
+            self.ten_env.log_debug(
+                "Cleared all request states, metadata, and pending messages after flush"
+            )
+        finally:
+            self._end_request_traces("interrupted")
+
+    async def _cancel_current_task(self) -> None:
+        """Called when the TTS request is cancelled."""
+        if self.current_task:
+            self.current_task.cancel()
+            self.current_task = None
+        self.leftover_bytes = b""
+
+    async def _process_input_queue(self, ten_env: AsyncTenEnv) -> None:
+        """
+        Asynchronously process queue items one by one.
+
+        Handles out-of-order messages by buffering messages from different request_ids.
+        Example: If messages arrive as [req3, req3, req4, req4, req3(end)],
+        req4 messages will be buffered until req3 completes.
+        """
+        while True:
+            # Wait for an item to be available in the queue
+            t: TTSTextInput = await self.input_queue.get()
+            if t is None:
+                break
+
+            # If we're currently processing a different request, buffer this message
+            if (
+                self._processing_request_id is not None
+                and t.request_id != self._processing_request_id
+            ):
+                # Buffer the message for later processing
+                if t.request_id not in self._pending_messages:
+                    self._pending_messages[t.request_id] = []
+                self._pending_messages[t.request_id].append(t)
+
+                ten_env.log_debug(
+                    f"Buffered message for request {t.request_id} (currently processing {self._processing_request_id}), "
+                    f"buffer size: {len(self._pending_messages[t.request_id])}"
+                )
+                continue
+            elif (
+                self._processing_request_id is None
+                and t.request_id not in self._pending_messages
+            ):
+                # Message arrived when no request is processing and this request has no buffered messages
+                # This is normal - the message will be processed immediately
+                ten_env.log_debug(
+                    f"Processing message for request {t.request_id} immediately "
+                    f"(no active request, no buffered messages for this request)"
+                )
+
+            # Start processing a new request, or repair a request preselected
+            # by finish_request() when releasing buffered messages.
+            if (
+                self._processing_request_id != t.request_id
+                or self.request_states.get(t.request_id) == RequestState.QUEUED
+            ):
+                self._processing_request_id = t.request_id
+                self._transition_state(
+                    t.request_id,
+                    RequestState.PROCESSING,
+                    "start processing",
+                )
+
+            try:
+                if t.text_input_end:
+                    self._transition_state(
+                        t.request_id,
+                        RequestState.FINALIZING,
+                        "received text_input_end, generating final audio",
+                    )
+                with use_otel_context(self._request_context(t.request_id)):
+                    await self.request_tts(t)
+
+            except asyncio.CancelledError:
+                self._end_request_trace(t.request_id, "interrupted")
+                ten_env.log_info(
+                    f"Task cancelled: {t.text}", category=LOG_CATEGORY_TRANSCRIPTS
+                )
+            except Exception as err:
+                self._end_request_trace(t.request_id, "error")
+                ten_env.log_error(
+                    f"Task failed: {t.text}, err: {traceback.format_exc()}",
+                    category=LOG_CATEGORY_TRANSCRIPTS,
+                )
+
+    async def send_tts_audio_data(self, audio_data: bytes, timestamp: int = 0) -> None:
+        """End sending audio out."""
+        try:
+            sample_rate = self.synthesize_audio_sample_rate()
+            bytes_per_sample = self.synthesize_audio_sample_width()
+            number_of_channels = self.synthesize_audio_channels()
+            # Combine leftover bytes with new audio data
+            combined_data = self.leftover_bytes + audio_data
+
+            # Check if combined_data length is odd
+            if len(combined_data) % (bytes_per_sample * number_of_channels) != 0:
+                # Save the last incomplete frame
+                valid_length = len(combined_data) - (
+                    len(combined_data) % (bytes_per_sample * number_of_channels)
+                )
+                self.leftover_bytes = combined_data[valid_length:]
+                combined_data = combined_data[:valid_length]
+            else:
+                self.leftover_bytes = b""
+
+            if combined_data:
+                f = AudioFrame.create("pcm_frame")
+                f.set_sample_rate(sample_rate)
+                f.set_bytes_per_sample(bytes_per_sample)
+                f.set_number_of_channels(number_of_channels)
+                f.set_data_fmt(AudioFrameDataFmt.INTERLEAVE)
+                f.set_samples_per_channel(
+                    len(combined_data) // (bytes_per_sample * number_of_channels)
+                )
+                f.alloc_buf(len(combined_data))
+                f.set_timestamp(timestamp)
+                f.set_property_from_json(
+                    "metadata",
+                    json.dumps(self.metadatas.get(self.current_audio_request_id, {})),
+                )
+                buff = f.lock_buf()
+                buff[:] = combined_data
+                f.unlock_buf(buff)
+                with use_otel_context(self._request_context(self.current_audio_request_id)):
+                    await self.ten_env.send_audio_frame(f)
+        except Exception as e:
+            self.ten_env.log_error(f"error send audio frame, {traceback.format_exc()}")
+
+    async def send_tts_text_result(self, t: TTSTextResult) -> None:
+        data = Data.create(DATA_TTS_TEXT_RESULT)
+        data.set_property_from_json("", t.model_dump_json())
+        await self._send_request_data(data, t.request_id)
+
+    async def send_tts_ttfb_metrics(
+        self,
+        request_id: str,
+        ttfb_ms: int,
+        turn_id: int = -1,
+        extra_metadata: dict | None = None,
+    ) -> None:
+        # if there is extra metadata, add it to the basic metadata
+        new_metadata = self.update_metadata(request_id, extra_metadata)
+
+        metrics = ModuleMetrics(
+            id=self.get_uuid(),
+            module=ModuleType.TTS,
+            vendor=self.vendor(),
+            metrics={ModuleMetricKey.TTS_TTFB: ttfb_ms},
+            metadata=new_metadata,
+        )
+        self.ten_env.log_info(
+            f"tts_ttfb:  {ttfb_ms} of request_id: {request_id}",
+            category=LOG_CATEGORY_KEY_POINT,
+        )
+        await self.send_metrics(metrics, request_id)
+
+    async def send_tts_audio_start(
+        self, request_id: str, turn_id: int = -1, extra_metadata: dict | None = None
+    ) -> None:
+        # Set current_audio_request_id to track which request's audio is being sent
+        self.current_audio_request_id = request_id
+
+        new_metadata = self.update_metadata(request_id, extra_metadata)
+
+        data = Data.create("tts_audio_start")
+        json_data = json.dumps(
+            {
+                "request_id": request_id,
+                "metadata": new_metadata,
+            }
+        )
+        data.set_property_from_json(None, json_data)
+        self.ten_env.log_info(
+            f"tts_audio_start:  {json_data} of request_id: {request_id}",
+            category=LOG_CATEGORY_KEY_POINT,
+        )
+        await self._send_request_data(data, request_id)
+
+    async def send_tts_audio_end(
+        self,
+        request_id: str,
+        request_event_interval_ms: int,
+        request_total_audio_duration_ms: int,
+        turn_id: int = -1,
+        reason: TTSAudioEndReason = TTSAudioEndReason.REQUEST_END,
+        extra_metadata: dict | None = None,
+    ) -> None:
+        new_metadata = self.update_metadata(request_id, extra_metadata)
+        data = Data.create("tts_audio_end")
+        json_data = json.dumps(
+            {
+                "request_id": request_id,
+                "request_event_interval_ms": request_event_interval_ms,
+                "request_total_audio_duration_ms": request_total_audio_duration_ms,
+                "reason": reason.value,
+                "metadata": new_metadata,
+            }
+        )
+        data.set_property_from_json(None, json_data)
+        self.ten_env.log_info(
+            f"tts_audio_end:  {json_data} of request_id: {request_id}",
+            category=LOG_CATEGORY_KEY_POINT,
+        )
+        await self._send_request_data(data, request_id)
+
+        request = self._request_traces.get(request_id)
+        if request is not None and request[0] is not None:
+            self._add_request_span_event(
+                request_id,
+                "tts.result.end",
+                attributes={"tts.request_id": request_id, "reason": reason.value},
+            )
+        outcome = (
+            "error" if reason == TTSAudioEndReason.ERROR else
+            "interrupted" if reason == TTSAudioEndReason.INTERRUPTED else "completed"
+        )
+        self._end_request_trace(
+            request_id, outcome,
+            retain_context=self.request_states.get(request_id) != RequestState.COMPLETED,
+        )
+
+        # Reset current_audio_request_id (audio phase complete)
+        if self.current_audio_request_id == request_id:
+            self.current_audio_request_id = None
+
+    async def send_tts_error(
+        self,
+        request_id: str | None,
+        error: ModuleError,
+        turn_id: int = -1,
+        extra_metadata: dict | None = None,
+    ) -> None:
+        combined_metadata = {}
+        if error.metadata:
+            combined_metadata.update(error.metadata)
+        if extra_metadata:
+            combined_metadata.update(extra_metadata)
+        new_metadata = self.update_metadata(request_id, combined_metadata or None)
+        """
+        Send an error message related to TTS processing.
+        """
+        error_data = Data.create("error")
+
+        vendor_info = error.vendor_info
+        vendorInfo = None
+        if vendor_info:
+            vendorInfo = {
+                "vendor": vendor_info.vendor,
+                "code": vendor_info.code,
+                "message": vendor_info.message,
+            }
+        json_data = json.dumps(
+            {
+                "id": request_id or "",
+                "code": error.code,
+                "module": ModuleType.TTS,
+                "message": error.message,
+                "vendor_info": vendorInfo or {},
+                "metadata": new_metadata,
+            }
+        )
+        error_data.set_property_from_json(
+            None,
+            json_data,
+        )
+        self.ten_env.log_error(
+            f"tts_error:  msg: 	{json_data}",
+            category=LOG_CATEGORY_KEY_POINT,
+        )
+        self._add_request_span_event(
+            request_id,
+            "tts.error",
+            attributes={
+                "id": request_id or "",
+                "module": ModuleType.TTS.value,
+                "code": error.code,
+                "message": error.message,
+                "vendor_info": vendorInfo or {},
+                "metadata": combined_metadata,
+            },
+        )
+        await self._send_request_data(error_data, request_id)
+
+    async def send_char_audio_metrics(self, request_id: str = ""):
+        await self.send_usage_metrics(request_id)
+
+    # send when tts audio end
+    async def send_usage_metrics(
+        self, request_id: str = "", extra_metadata: dict | None = None
+    ):
+        new_metadata = self.update_metadata(request_id, extra_metadata)
+        await self.metrics_calculate_duration()
+        metrics = ModuleMetrics(
+            id=self.get_uuid(),
+            module=ModuleType.TTS,
+            vendor=self.vendor(),
+            metrics={
+                "output_characters": self.output_characters,
+                "input_characters": self.input_characters,
+                "recv_audio_duration": self.recv_audio_duration,
+                "total_output_characters": self.total_output_characters,
+                "total_input_characters": self.total_input_characters,
+                "total_recv_audio_duration": self.total_recv_audio_duration,
+            },
+            metadata=new_metadata,
+        )
+        await self.send_metrics(metrics, request_id)
+        self.metrics_reset()
+
+    async def send_metrics(self, metrics: ModuleMetrics, request_id: str = ""):
+        data = Data.create("metrics")
+        self.ten_env.log_info(
+            f"tts_metrics:  {metrics} of request_id: {request_id}",
+            category=LOG_CATEGORY_KEY_POINT,
+        )
+        data.set_property_from_json(None, metrics.model_dump_json())
+        self._add_request_span_event(
+            request_id,
+            "tts.metrics",
+            attributes={
+                "id": metrics.id,
+                "module": metrics.module,
+                "vendor": metrics.vendor,
+                "metrics": metrics.metrics,
+                "metadata": metrics.metadata,
+            },
+        )
+        await self._send_request_data(data, request_id)
+
+    async def send_tts_request_metrics(
+        self,
+        request_id: str,
+        request_text: str | None,
+        *,
+        request_time_ms: int | None = None,
+        extra_metadata: dict | None = None,
+    ) -> None:
+        metadata = self.update_metadata(request_id, extra_metadata)
+        metadata["request_id"] = request_id
+        metrics = ModuleMetrics(
+            id=self.get_uuid(),
+            module=ModuleType.TTS,
+            vendor=self.vendor(),
+            metrics={
+                ModuleMetricKey.REQUEST_TIME_MS: (
+                    request_time_ms
+                    if request_time_ms is not None
+                    else int(time.time() * 1000)
+                ),
+                ModuleMetricKey.REQUEST_BYTES: (
+                    len(request_text.encode("utf-8"))
+                    if isinstance(request_text, str)
+                    else 0
+                ),
+                ModuleMetricKey.RESPONSE_TIME_MS: 0,
+                ModuleMetricKey.RESPONSE_BYTES: 0,
+            },
+            metadata=metadata,
+        )
+        await self.send_metrics(metrics, request_id)
+
+    async def metrics_calculate_duration(self) -> None:
+        self.recv_audio_duration = (
+            self.recv_audio_chunks_len
+            / self.synthesize_audio_channels()
+            * 1000
+            / self.synthesize_audio_sample_width()
+        ) / self.synthesize_audio_sample_rate()
+        self.total_recv_audio_duration = (
+            self.total_recv_audio_chunks_len
+            / self.synthesize_audio_channels()
+            * 1000
+            / self.synthesize_audio_sample_width()
+        ) / self.synthesize_audio_sample_rate()
+
+    def metrics_add_output_characters(self, characters: int) -> None:
+        self.output_characters += characters
+        self.total_output_characters += characters
+
+    def metrics_add_input_characters(self, characters: int) -> None:
+        self.input_characters += characters
+        self.total_input_characters += characters
+
+    def metrics_add_recv_audio_chunks(self, chunks: bytes) -> None:
+        self.total_recv_audio_chunks_len += len(chunks)
+        self.recv_audio_chunks_len += len(chunks)
+
+    def metrics_reset(self) -> None:
+        self.output_characters = 0
+        self.input_characters = 0
+        self.recv_audio_duration = 0
+        self.recv_audio_chunks_len = 0
+
+    async def metrics_connect_delay(
+        self,
+        connect_delay_ms: int,
+        extra_metadata: dict | None = None,
+        request_id: str = "",
+    ):
+        new_metadata = self.update_metadata(request_id, extra_metadata)
+        metrics = ModuleMetrics(
+            id=self.get_uuid(),
+            module=ModuleType.TTS,
+            vendor=self.vendor(),
+            metrics={
+                "connect_delay": connect_delay_ms,
+            },
+            metadata=new_metadata,
+        )
+        await self.send_metrics(metrics, request_id)
+        self.ten_env.log_debug(f"metrics_connect_delay: {metrics}")
+
+    async def _transition_connection_status(
+        self,
+        current: ModuleConnectionStatus,
+        *,
+        code: int = 0,
+        message: str = "",
+        vendor_info: ModuleErrorVendorInfo | None = None,
+    ) -> None:
+        last = self._connection_status
+        if last == current:
+            return
+
+        if current in (
+            ModuleConnectionStatus.CONNECTING,
+            ModuleConnectionStatus.CONNECTED,
+        ):
+            self.start_otel_connection_span("tts.websocket.connection")
+
+        self._connection_status = current
+        event = ModuleConnectionStatusChanged(
+            id=self._active_connection_event_id(),
+            module=ModuleType.TTS,
+            vendor_info=vendor_info or ModuleErrorVendorInfo(vendor=self.vendor()),
+            current=current,
+            last=last,
+            code=code,
+            message=message,
+            metadata=self.update_metadata(self._active_request_id(), None),
+        )
+
+        data = Data.create(DATA_OUT_CONNECTION_STATUS_CHANGED)
+        data.set_property_from_json(None, event.model_dump_json())
+        try:
+            await self.ten_env.send_data(data)
+            self.ten_env.log_info(
+                f"tts_connection_status_changed: {event.model_dump(mode='json')}",
+                category=LOG_CATEGORY_KEY_POINT,
+            )
+        finally:
+            if current == ModuleConnectionStatus.DISCONNECTED:
+                self.end_otel_connection_span(
+                    error=(message or "abnormal websocket disconnect")
+                    if code not in (0, 1000)
+                    else None,
+                )
+
+    def _active_request_id(self) -> str | None:
+        return self._processing_request_id or self.current_audio_request_id
+
+    def _active_connection_event_id(self) -> str:
+        return self._active_request_id() or self.get_uuid()
+
+    @property
+    def connection_status(self) -> ModuleConnectionStatus:
+        return self._connection_status
+
+    def is_connected(self) -> bool:
+        """
+        Check whether the vendor connection is ready.
+        """
+        return self.connection_status == ModuleConnectionStatus.CONNECTED
+
+    def vendor_metadata(self) -> dict:
+        """
+        Return a sanitized snapshot of vendor connection configuration.
+        """
+        return {}
+
+    @final
+    async def on_connecting(self) -> None:
+        """
+        Notify the base class that the vendor connection is starting.
+        """
+        await self._transition_connection_status(
+            ModuleConnectionStatus.CONNECTING,
+            code=0,
+            message="connecting",
+        )
+
+    @final
+    async def on_connected(self) -> None:
+        """
+        Notify the base class that the vendor connection is open.
+        """
+        await self._transition_connection_status(
+            ModuleConnectionStatus.CONNECTED,
+            code=0,
+            message="connected",
+        )
+
+    @final
+    async def on_disconnected(
+        self,
+        *,
+        code: int = 0,
+        message: str = "closed",
+        vendor_info: ModuleErrorVendorInfo | None = None,
+    ) -> None:
+        """
+        Notify the base class that the vendor connection is closed.
+        """
+        await self._transition_connection_status(
+            ModuleConnectionStatus.DISCONNECTED,
+            code=code,
+            message=message,
+            vendor_info=vendor_info,
+        )
+
+    async def finish_request(
+        self,
+        request_id: str,
+        reason: TTSAudioEndReason = TTSAudioEndReason.REQUEST_END,
+        error: ModuleError | None = None,
+    ) -> None:
+        """
+        Finish a TTS request with proper state transition and cleanup.
+
+        This method handles:
+        1. Send error message (if error provided)
+        2. Transition to COMPLETED state
+        3. Clean up request metadata
+        4. Reset _processing_request_id to allow next request
+        5. Signal request finished event
+        6. Release buffered messages from other requests (for interleaved requests)
+
+        NOTE: This method does NOT send audio_end event. Subclasses should:
+        1. Send audio_end event themselves (via send_tts_audio_end)
+        2. Then call finish_request() to complete state transition
+
+        Usage examples:
+        - Normal completion:
+            await self.send_tts_audio_end(id, interval_ms, duration_ms, reason=REQUEST_END)
+            await self.finish_request(id, reason=TTSAudioEndReason.REQUEST_END)
+        - Error completion:
+            await self.finish_request(id, reason=TTSAudioEndReason.ERROR, error=ModuleError(...))
+        - Interrupted:
+            await self.send_tts_audio_end(id, interval_ms, duration_ms, reason=INTERRUPTED)
+            await self.finish_request(id, reason=TTSAudioEndReason.INTERRUPTED)
+
+        Args:
+            request_id: The request ID to finish
+            reason: Why the request is ending (default: TTSAudioEndReason.REQUEST_END)
+            error: Optional error to report before finishing
+        """
+        try:
+            # Send error message if provided
+            if error:
+                await self.send_tts_error(request_id, error)
+                self.ten_env.log_info(
+                    f"Finishing request {request_id} with error: {error.message}",
+                    category=LOG_CATEGORY_KEY_POINT,
+                )
+
+            # Transition to COMPLETED state
+            reason_str = f"request finished with reason={reason.value}"
+            self._transition_state(request_id, RequestState.COMPLETED, reason_str)
+
+            # Keep the COMPLETED state for observability
+            # State will be cleaned up by:
+            # 1. _flush_input_items() when flush is called
+            # 2. _cleanup_completed_states() when starting a new request (to prevent unbounded growth)
+
+            # Defensive reset of current_audio_request_id for error paths
+            if self.current_audio_request_id == request_id:
+                self.current_audio_request_id = None
+
+            # Handle request completion and buffered messages release
+            # Only process if this is the currently processing request
+            if self._processing_request_id == request_id:
+                # IMPORTANT: Reset _processing_request_id BEFORE releasing buffered messages
+                # This ensures that when buffered messages are put back to queue and immediately
+                # processed by _process_input_queue, they won't be buffered again
+                self._processing_request_id = None
+
+                # Release buffered messages from other requests (for interleaved requests)
+                # Only release one request at a time to maintain order
+                if self._pending_messages:
+                    # Find the next request_id with buffered messages
+                    next_request_ids = list(self._pending_messages.keys())
+                    self.ten_env.log_info(
+                        f"Request {request_id} finished, _pending_messages keys (in order): {next_request_ids}, "
+                        f"will release first: {next_request_ids[0] if next_request_ids else 'None'}",
+                        category=LOG_CATEGORY_KEY_POINT,
+                    )
+                    if next_request_ids:
+                        next_request_id = next_request_ids[0]
+                        buffered_messages = self._pending_messages.pop(next_request_id)
+
+                        self.ten_env.log_info(
+                            f"Request {request_id} finished, releasing buffered request {next_request_id} "
+                            f"with {len(buffered_messages)} messages. "
+                            f"Remaining pending messages keys: {list(self._pending_messages.keys())}",
+                            category=LOG_CATEGORY_KEY_POINT,
+                        )
+
+                        # IMPORTANT: Set _processing_request_id BEFORE putting messages back to queue
+                        # This prevents race condition where _process_input_queue processes messages
+                        # before _processing_request_id is set, which could cause incorrect buffering
+                        self._processing_request_id = next_request_id
+                        self.ten_env.log_debug(
+                            f"Set _processing_request_id to {next_request_id} before releasing messages"
+                        )
+
+                        # Put buffered messages back to queue (in order)
+                        # Use _put_lock to prevent race condition with on_data
+                        # This ensures all buffered messages are enqueued atomically
+                        async with self._put_lock:
+                            for msg in buffered_messages:
+                                await self.input_queue.put(msg)
+                                self.ten_env.log_debug(
+                                    f"Put buffered message back to queue: request_id={msg.request_id}, "
+                                    f"text={msg.text[:50]}...",
+                                    category=LOG_CATEGORY_TRANSCRIPTS,
+                                )
+        finally:
+            outcome = "error" if error or reason == TTSAudioEndReason.ERROR else (
+                "interrupted" if reason == TTSAudioEndReason.INTERRUPTED else "completed"
+            )
+            request = self._request_traces.get(request_id)
+            if outcome != "completed" or (request is not None and request[0] is None):
+                self._end_request_trace(request_id, outcome)
+
+    @abstractmethod
+    def vendor(self) -> str:
+        """
+        Get the vendor name of the TTS implementation.
+        This is used for metrics and error reporting.
+        """
+        raise NotImplementedError("This method should be implemented in subclasses.")
+
+    @abstractmethod
+    async def request_tts(self, t: TTSTextInput) -> None:
+        """
+        Called when a new input item is available in the queue. Override this method to implement the TTS request logic.
+        Use send_audio_out to send the audio data to the output when the audio data is ready.
+        """
+        raise NotImplementedError("request_tts must be implemented in the subclass")
+
+    @abstractmethod
+    def synthesize_audio_sample_rate(self) -> int:
+        """
+        Get the input audio sample rate in Hz.
+        """
+        raise NotImplementedError("This method should be implemented in subclasses.")
+
+    def synthesize_audio_channels(self) -> int:
+        """
+        Get the number of audio channels for input.
+        Default is 1 (mono).
+        """
+        return 1
+
+    def synthesize_audio_sample_width(self) -> int:
+        """
+        Get the sample width in bytes for input audio.
+        Default is 2 (16-bit PCM).
+        """
+        return 2
+
+    def get_uuid(self) -> str:
+        """
+        Get a unique identifier
+        """
+        return uuid.uuid4().hex
+
+    def update_metadata(self, request_id: str | None, metadata: dict | None) -> dict:
+        new_metadata = {}
+        if request_id and request_id in self.metadatas:
+            new_metadata = self.metadatas.get(request_id).copy()
+        if metadata:
+            new_metadata.update(metadata)
+        new_metadata.pop(VENDOR_METADATA_KEY, None)
+        vendor_metadata = redact_json(self.vendor_metadata() or {})
+        if vendor_metadata:
+            new_metadata[VENDOR_METADATA_KEY] = vendor_metadata
+        return new_metadata
+
+    async def cancel_tts(self) -> None:
+        """
+        Called when a flush request is received. Override this method to implement TTS-specific cancellation logic.
+
+        Subclass responsibilities:
+        1. Cancel any ongoing vendor API operations
+        2. Send audio_end with reason=INTERRUPTED (if there's an active request)
+        3. Do NOT call finish_request() - state cleanup is handled by the base class
+
+        This method is called after flushing the input queue and cancelling the current task.
+        Implementations should be fast to avoid blocking.
+        """
+        pass
+
+    async def update_configs(self, configs: dict) -> None:
+        """
+        Called when update_configs command is received.
+        Subclasses should override this method to handle config updates.
+        """
+        pass

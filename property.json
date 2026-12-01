@@ -29,6 +29,19 @@
                 "channels": 1,
                 "bytes_per_sample": 2
               }
+            },
+            {
+              "type": "extension",
+              "name": "deepgram_asr",
+              "addon": "deepgram_asr_python",
+              "extension_group": "default",
+              "property": {
+                "params": {
+                  "key": "${env:DEEPGRAM_API_KEY|}",
+                  "model": "nova-3",
+                  "language": "it"
+                }
+              }
             }
           ],
           "connections": [
@@ -40,6 +53,9 @@
                   "dest": [
                     {
                       "extension": "prosody_analyzer"
+                    },
+                    {
+                      "extension": "deepgram_asr"
                     }
                   ]
                 }

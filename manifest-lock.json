@@ -2,6 +2,22 @@
   "version": 1,
   "packages": [
     {
+      "type": "extension",
+      "name": "deepgram_asr_python",
+      "version": "0.5.4",
+      "hash": "73f0066278bcc6e3dad542c9adca926af19d283d1492babbff45f0e5b15049e9",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        },
+        {
+          "type": "system",
+          "name": "ten_ai_base"
+        }
+      ]
+    },
+    {
       "type": "system",
       "name": "ten_runtime",
       "version": "0.11.77",
@@ -78,6 +94,18 @@
         {
           "os": "linux",
           "arch": "x64"
+        }
+      ]
+    },
+    {
+      "type": "system",
+      "name": "ten_ai_base",
+      "version": "0.7.66",
+      "hash": "b273cafc1feee21385bc6823139a02289bbc1d6c45dd4234752315e652d0dbc1",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
         }
       ]
     }
