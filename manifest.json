@@ -2,24 +2,34 @@
   "type": "app",
   "name": "default_app_python",
   "version": "0.11.77",
-  "display_name": {
-    "locales": {
-      "en-US": {
-        "content": "Default Python App"
-      },
-      "zh-CN": {
-        "content": "默认 Python 应用"
-      },
-      "zh-TW": {
-        "content": "預設 Python 應用程式"
-      },
-      "ja-JP": {
-        "content": "デフォルト Python アプリ"
-      },
-      "ko-KR": {
-        "content": "기본 Python 앱"
-      }
+  "dependencies": [
+    {
+      "type": "system",
+      "name": "ten_runtime",
+      "version": "0.11.77"
+    },
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77"
+    },
+    {
+      "type": "extension",
+      "name": "prosody_analyzer_python",
+      "version": "0.11.77"
+    },
+    {
+      "type": "extension",
+      "name": "websocket_server",
+      "version": "^0.0.2"
     }
+  ],
+  "tags": [
+    "python",
+    "template"
+  ],
+  "scripts": {
+    "start": "bin/bootstrap_and_start"
   },
   "description": {
     "locales": {
@@ -40,44 +50,42 @@
       }
     }
   },
-  "readme": {
+  "display_name": {
     "locales": {
       "en-US": {
-        "import_uri": "docs/README.en-US.md"
+        "content": "Default Python App"
       },
       "zh-CN": {
-        "import_uri": "docs/README.zh-CN.md"
+        "content": "默认 Python 应用"
       },
       "zh-TW": {
-        "import_uri": "docs/README.zh-TW.md"
+        "content": "預設 Python 應用程式"
       },
       "ja-JP": {
-        "import_uri": "docs/README.ja-JP.md"
+        "content": "デフォルト Python アプリ"
       },
       "ko-KR": {
-        "import_uri": "docs/README.ko-KR.md"
+        "content": "기본 Python 앱"
       }
     }
   },
-  "tags": ["python", "template"],
-  "dependencies": [
-    {
-      "type": "system",
-      "name": "ten_runtime",
-      "version": "0.11.77"
-    },
-    {
-      "type": "system",
-      "name": "ten_runtime_python",
-      "version": "0.11.77"
-    },
-    {
-      "type": "extension",
-      "name": "prosody_analyzer_python",
-      "version": "0.11.77"
+  "readme": {
+    "locales": {
+      "zh-CN": {
+        "content": "# Default Python App\n\n## 概述\n\nDefault TEN Framework application template written in Python\n\n## 特性\n\n- 用于 TEN Framework 的软件包组件\n\n## 快速开始\n\n### 前置条件\n\n- manifest.json 中指定的必需依赖项\n\n### 安装\n\n遵循 TEN Framework 包安装指南。\n\n## 使用方法\n\n此包可以根据框架规范集成到 TEN 应用程序中。\n\n## 许可证\n\n此包是 TEN Framework 项目的一部分。\n"
+      },
+      "zh-TW": {
+        "content": "# Default Python App\n\n## 概述\n\nDefault TEN Framework application template written in Python\n\n## 特性\n\n- 用於 TEN Framework 的軟體套件組件\n\n## 快速開始\n\n### 前置條件\n\n- manifest.json 中指定的必需相依性\n\n### 安裝\n\n遵循 TEN Framework 套件安裝指南。\n\n## 使用方法\n\n此套件可以根據框架規範整合到 TEN 應用程式中。\n\n## 授權\n\n此套件是 TEN Framework 專案的一部分。\n"
+      },
+      "ja-JP": {
+        "content": "# Default Python App\n\n## 概要\n\nDefault TEN Framework application template written in Python\n\n## 機能\n\n- TEN Framework のソフトウェアパッケージコンポーネント\n\n## はじめに\n\n### 前提条件\n\n- manifest.json で指定された必要な依存関係\n\n### インストール\n\nTEN Framework パッケージインストールガイドに従ってください。\n\n## 使用方法\n\nこのパッケージは、フレームワーク仕様に従って TEN アプリケーションに統合できます。\n\n## ライセンス\n\nこのパッケージは TEN Framework プロジェクトの一部です。\n"
+      },
+      "en-US": {
+        "content": "# Default Python App\n\n## Overview\n\nDefault TEN Framework application template written in Python\n\n## Features\n\n- Default Python application for TEN Framework\n\n## Getting Started\n\n### Prerequisites\n\n- Required dependencies as specified in manifest.json\n\n### Installation\n\nFollow the TEN Framework package installation guidelines.\n\n## Usage\n\nThis package can be integrated into TEN applications according to the framework specifications.\n\n## License\n\nThis package is part of the TEN Framework project.\n"
+      },
+      "ko-KR": {
+        "content": "# Default Python App\n\n## 개요\n\nDefault TEN Framework application template written in Python\n\n## 기능\n\n- TEN Framework용 소프트웨어 패키지 구성 요소\n\n## 시작하기\n\n### 전제 조건\n\n- manifest.json에 지정된 필수 종속성\n\n### 설치\n\nTEN Framework 패키지 설치 가이드를 따르세요.\n\n## 사용법\n\n이 패키지는 프레임워크 사양에 따라 TEN 애플리케이션에 통합될 수 있습니다.\n\n## 라이선스\n\n이 패키지는 TEN Framework 프로젝트의 일부입니다.\n"
+      }
     }
-  ],
-  "scripts": {
-    "start": "bin/bootstrap_and_start"
   }
 }

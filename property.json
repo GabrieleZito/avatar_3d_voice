@@ -29,6 +29,20 @@
                 "window_seconds": 2.0,
                 "hop_seconds": 1.0
               }
+            },
+            {
+              "type": "extension",
+              "name": "WebSocket Audio",
+              "addon": "websocket_server",
+              "property": {
+                "bytes_per_sample": 2,
+                "channels": 1,
+                "host": "0.0.0.0",
+                "sample_rate": 16000,
+                "dump": false,
+                "params": {},
+                "port": 8765
+              }
             }
           ],
           "connections": [
