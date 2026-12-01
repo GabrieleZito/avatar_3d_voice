@@ -1,4 +1,4 @@
-"""Shared openSMILE feature extraction used by TEN and the web demo."""
+"""openSMILE feature extraction helpers used by the TEN extension."""
 
 import math
 

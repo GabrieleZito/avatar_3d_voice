@@ -4,10 +4,7 @@
 # See the LICENSE file in the root directory for more information.
 #
 import asyncio
-import io
 import json
-import wave
-from pathlib import Path
 
 import numpy as np
 import opensmile
@@ -43,21 +40,11 @@ class ProsodyAnalyzerExtension(AsyncExtension):
         self._samples_seen = 0
         self._audio_buffer = np.empty(0, dtype=np.float32)
         self._unsupported_format_logged = False
-        self._role = "analyzer"
-        self._results: asyncio.Queue[dict] = asyncio.Queue()
-        self._upload_lock = asyncio.Lock()
-        self._http_server: asyncio.AbstractServer | None = None
-        self._ten_env: AsyncTenEnv | None = None
 
     async def on_init(self, ten_env: AsyncTenEnv) -> None:
         ten_env.log(LogLevel.INFO, "Prosody analyzer initialized")
 
     async def on_start(self, ten_env: AsyncTenEnv) -> None:
-        self._ten_env = ten_env
-        role, error = await ten_env.get_property_string("role")
-        if error is None and role:
-            self._role = role
-
         window_seconds, error = await ten_env.get_property_float("window_seconds")
         if error is None and window_seconds > 0:
             self._window_seconds = window_seconds
@@ -72,19 +59,6 @@ class ProsodyAnalyzerExtension(AsyncExtension):
                 "window_seconds; using 1.0 second",
             )
 
-        if self._role == "file_source":
-            port, error = await ten_env.get_property_int("port")
-            if error is not None or not 1 <= port <= 65535:
-                port = 8000
-            self._http_server = await asyncio.start_server(
-                self._handle_http, "127.0.0.1", port
-            )
-            ten_env.log(
-                LogLevel.INFO,
-                f"Prosody test client listening at http://127.0.0.1:{port}",
-            )
-            return
-
         self._smile = create_smile()
         ten_env.log(
             LogLevel.INFO,
@@ -93,10 +67,6 @@ class ProsodyAnalyzerExtension(AsyncExtension):
         )
 
     async def on_stop(self, ten_env: AsyncTenEnv) -> None:
-        if self._http_server is not None:
-            self._http_server.close()
-            await self._http_server.wait_closed()
-            self._http_server = None
         async with self._audio_lock:
             self._audio_buffer = np.empty(0, dtype=np.float32)
             self._sample_rate = None
@@ -114,8 +84,6 @@ class ProsodyAnalyzerExtension(AsyncExtension):
     async def on_audio_frame(
         self, ten_env: AsyncTenEnv, audio_frame: AudioFrame
     ) -> None:
-        if self._role != "analyzer":
-            return
         if self._smile is None:
             ten_env.log(LogLevel.ERROR, "Audio received before openSMILE started")
             return
@@ -238,122 +206,7 @@ class ProsodyAnalyzerExtension(AsyncExtension):
             self._unsupported_format_logged = True
 
     async def on_data(self, ten_env: AsyncTenEnv, data: Data) -> None:
-        if self._role == "file_source" and data.get_name() == "prosody_features":
-            raw, error = data.get_property_to_json(None)
-            if error is None:
-                try:
-                    payload = json.loads(raw)
-                    payload["features"] = json.loads(payload.pop("features_json"))
-                    self._results.put_nowait(payload)
-                except (ValueError, TypeError, KeyError) as parse_error:
-                    ten_env.log(LogLevel.ERROR, f"Invalid prosody result: {parse_error}")
-            return
         ten_env.log(LogLevel.DEBUG, f"Ignoring data message: {data.get_name()}")
-
-    async def _handle_http(
-        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
-    ) -> None:
-        status = 200
-        content_type = "application/json; charset=utf-8"
-        try:
-            request = (await asyncio.wait_for(reader.readline(), timeout=10)).decode("ascii").strip()
-            method, path, _ = request.split(" ", 2)
-            headers: dict[str, str] = {}
-            while True:
-                line = await asyncio.wait_for(reader.readline(), timeout=10)
-                if line in (b"\r\n", b"\n", b""):
-                    break
-                key, value = line.decode("latin-1").split(":", 1)
-                headers[key.strip().lower()] = value.strip()
-
-            if method == "GET" and path in ("/", "/index.html"):
-                body = (Path(__file__).parent / "web" / "index.html").read_bytes()
-                content_type = "text/html; charset=utf-8"
-            elif method == "POST" and path == "/api/analyze":
-                length = int(headers.get("content-length", "0"))
-                if length <= 0 or length > 50 * 1024 * 1024:
-                    raise ValueError("Il file deve avere una dimensione massima di 50 MB.")
-                wav_bytes = await asyncio.wait_for(reader.readexactly(length), timeout=30)
-                result = await self._analyze_wav(wav_bytes)
-                body = json.dumps(result, allow_nan=False).encode()
-            else:
-                status = 404
-                body = b'{"error":"Pagina non trovata."}'
-        except (ValueError, wave.Error, asyncio.IncompleteReadError) as error:
-            status = 400
-            body = json.dumps({"error": str(error)}, ensure_ascii=False).encode()
-        except Exception as error:
-            status = 500
-            body = json.dumps({"error": f"Analisi non riuscita: {error}"}, ensure_ascii=False).encode()
-
-        reason = {200: "OK", 400: "Bad Request", 404: "Not Found", 500: "Internal Server Error"}.get(status, "Error")
-        writer.write(
-            f"HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\n"
-            f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n".encode() + body
-        )
-        try:
-            await writer.drain()
-        finally:
-            writer.close()
-            await writer.wait_closed()
-
-    async def _analyze_wav(self, wav_bytes: bytes) -> dict:
-        with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
-            if wav.getcomptype() != "NONE" or wav.getsampwidth() != 2:
-                raise ValueError("Carica un WAV PCM non compresso a 16 bit.")
-            channels = wav.getnchannels()
-            sample_rate = wav.getframerate()
-            if channels < 1 or sample_rate < 1:
-                raise ValueError("Il WAV ha metadati audio non validi.")
-            pcm = wav.readframes(wav.getnframes())
-        if len(pcm) % (channels * 2):
-            raise ValueError("Il WAV contiene un frame audio incompleto.")
-        sample_count = len(pcm) // (channels * 2)
-        window_size = round(self._window_seconds * sample_rate)
-        hop_size = round(self._hop_seconds * sample_rate)
-        if sample_count < window_size:
-            raise ValueError(f"L'audio deve durare almeno {self._window_seconds:g} secondi.")
-
-        expected = 1 + (sample_count - window_size) // hop_size
-        async with self._upload_lock:
-            while not self._results.empty():
-                self._results.get_nowait()
-            chunk_samples = max(1, sample_rate // 10)
-            bytes_per_chunk = chunk_samples * channels * 2
-            for offset in range(0, len(pcm), bytes_per_chunk):
-                chunk = pcm[offset : offset + bytes_per_chunk]
-                samples = len(chunk) // (channels * 2)
-                frame = AudioFrame.create("audio_frame")
-                frame.set_sample_rate(sample_rate)
-                frame.set_samples_per_channel(samples)
-                frame.set_bytes_per_sample(2)
-                frame.set_number_of_channels(channels)
-                frame.set_data_fmt(AudioFrameDataFmt.INTERLEAVE)
-                frame.alloc_buf(len(chunk))
-                buf = frame.lock_buf()
-                buf[:] = chunk
-                frame.unlock_buf(buf)
-                if self._ten_env is None:
-                    raise RuntimeError("TEN environment is not available")
-                error = await self._ten_env.send_audio_frame(frame)
-                if error is not None:
-                    raise RuntimeError(error.error_message())
-
-            windows = []
-            for _ in range(expected):
-                result = await asyncio.wait_for(self._results.get(), timeout=120)
-                windows.append({
-                    "start_seconds": round(result["window_start_ms"] / 1000, 3),
-                    "end_seconds": round(result["window_end_ms"] / 1000, 3),
-                    "features": result["features"],
-                })
-        return {
-            "feature_set": "eGeMAPSv02",
-            "sample_rate": sample_rate,
-            "window_seconds": self._window_seconds,
-            "hop_seconds": self._hop_seconds,
-            "windows": windows,
-        }
 
     async def on_video_frame(
         self, ten_env: AsyncTenEnv, video_frame: VideoFrame
