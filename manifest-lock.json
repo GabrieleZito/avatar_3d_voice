@@ -88,6 +88,30 @@
       ]
     },
     {
+      "type": "extension",
+      "name": "dialogue_manager_python",
+      "version": "0.11.77",
+      "hash": "a969f732ba2766bff39d4295198e99f9a9066d037e61364204aef2ba0e4475d5",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "name": "memory_manager_python",
+      "version": "0.11.77",
+      "hash": "bd56687e4added8c8cfcb172681546e403d0b7a4104936c6a4a043bc809ec6e0",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ]
+    },
+    {
       "type": "system",
       "name": "ten_ai_base",
       "version": "0.7.66",

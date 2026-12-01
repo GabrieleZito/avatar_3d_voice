@@ -49,6 +49,26 @@
               "addon": "perception_event_manager_python",
               "extension_group": "default",
               "property": {}
+            },
+            {
+              "type": "extension",
+              "name": "dialogue_manager",
+              "addon": "dialogue_manager_python",
+              "extension_group": "default",
+              "property": {}
+            },
+            {
+              "type": "extension",
+              "name": "memory_manager",
+              "addon": "memory_manager_python",
+              "extension_group": "default",
+              "property": {
+                "database_path": "data/memory.sqlite3",
+                "hindsight_url": "${env:HINDSIGHT_BASE_URL|}",
+                "hindsight_api_key": "${env:HINDSIGHT_API_KEY|}",
+                "minimum_confidence": 0.6,
+                "minimum_utility": 0.5
+              }
             }
           ],
           "connections": [
@@ -163,6 +183,19 @@
                   "dest": [
                     {
                       "extension": "perception_event_manager"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "perception_event_manager",
+              "data": [
+                {
+                  "name": "conversation_event",
+                  "dest": [
+                    {
+                      "extension": "dialogue_manager"
                     }
                   ]
                 }

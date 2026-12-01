@@ -65,7 +65,17 @@ Il prosody analyzer riceve soltanto l'audio. La porta `unity_perception` è disp
 
 ## Event manager
 
-`perception_event_manager_python` raccoglie i JSON Unity (`head_pose`, `lrasd`, `engagement`), le trascrizioni Deepgram e le feature di prosodia. Li normalizza in messaggi `conversation_event` con `event_id`, `event_type`, `timestamp_ms`, `source`, `sequence` e `data_json`. L'uscita è pronta per il Dialogue Manager; finché non viene collegato, TEN può segnalare che `conversation_event` non ha una destinazione.
+`perception_event_manager_python` raccoglie i JSON Unity (`head_pose`, `lrasd`, `engagement`), le trascrizioni Deepgram e le feature di prosodia. Li normalizza in messaggi `conversation_event` con `event_id`, `event_type`, `timestamp_ms`, `source`, `sequence` e `data_json`, collegati al Dialogue Manager.
+
+`dialogue_manager_python` riceve quegli eventi, conserva gli ultimi 100 in memoria e pubblica `dialogue_state` con lo stato corrente e la cronologia serializzati. Lo stato si azzera quando l'estensione si riavvia; il modulo non usa ancora un LLM né una memoria persistente.
+
+## Memory manager
+
+`memory_manager_python` è separato dal Dialogue Manager. Riceve i `memory_candidate` prodotti dall'LLM Interpreter, scarta quelli sotto le soglie di affidabilità/utilità, deduplica i fatti uguali e conserva come conflitti i valori discordanti. Un candidate con `replace_memory_id` aggiorna esplicitamente un fatto precedente. SQLite mantiene fatti strutturati e provenienza; Hindsight aggiunge retain, recall e reflect in un bank per partecipante. `memory_delete` rimuove un fatto e le relative evidenze e inoltra la cancellazione a Hindsight. La ricerca è sempre limitata al `participant_id`.
+
+Le soglie iniziali sono `minimum_confidence=0.6` e `minimum_utility=0.5`. Il nodo è predisposto, ma gli ingressi vanno collegati all'LLM Interpreter e ai moduli che richiederanno il recupero. Per usare Hindsight, avvia il suo servizio separatamente e imposta `HINDSIGHT_BASE_URL`; il servizio richiede anche un provider LLM configurato.
+
+Per abilitare Hindsight, configura `HINDSIGHT_BASE_URL` e, se necessario, `HINDSIGHT_API_KEY` nell'ambiente dell'app. Il servizio Hindsight deve essere avviato separatamente e configurato con un provider LLM. Senza il servizio, il registro SQLite resta disponibile.
 
 Per avviare l'interfaccia grafica
 
@@ -92,3 +102,5 @@ Estensioni installate:
 - `prosody_analyzer_python` - analizza l'audio con openSMILE
 - `deepgram_asr_python` - trascrive l'audio
 - `perception_event_manager_python` - normalizza gli eventi percettivi
+- `dialogue_manager_python` - mantiene stato e cronologia conversazionale
+- `memory_manager_python` - conserva e recupera memorie strutturate e semantiche

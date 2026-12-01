@@ -1,0 +1,99 @@
+{
+  "type": "extension",
+  "name": "memory_manager_python",
+  "version": "0.11.77",
+  "display_name": {"locales": {"en-US": {"content": "Memory Manager"}}},
+  "description": {"locales": {"en-US": {"content": "Stores structured memory with SQLite and semantic memory with Hindsight"}}},
+  "dependencies": [
+    {"type": "system", "name": "ten_runtime_python", "version": "0.11.77"}
+  ],
+  "package": {
+    "include": ["manifest.json", "property.json", "*.py", "pyproject.toml", "requirements.txt", "docs/**"]
+  },
+  "api": {
+    "property": {
+      "properties": {
+        "database_path": {"type": "string"},
+        "hindsight_url": {"type": "string"},
+        "hindsight_api_key": {"type": "string"},
+        "minimum_confidence": {"type": "float32"},
+        "minimum_utility": {"type": "float32"}
+      }
+    },
+    "data_in": [
+      {
+        "name": "memory_candidate",
+        "property": {
+          "properties": {
+            "candidate_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "subject": {"type": "string"},
+            "predicate": {"type": "string"},
+            "value_json": {"type": "string"},
+            "content": {"type": "string"},
+            "category": {"type": "string"},
+            "confidence": {"type": "float32"},
+            "utility_score": {"type": "float32"},
+            "source_event_id": {"type": "string"},
+            "observed_at_ms": {"type": "int64"},
+            "replace_memory_id": {"type": "string"},
+            "is_ephemeral": {"type": "bool"}
+          }
+        }
+      },
+      {
+        "name": "memory_query",
+        "property": {
+          "properties": {
+            "query_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "query": {"type": "string"},
+            "limit": {"type": "int32"},
+            "mode": {"type": "string"}
+          }
+        }
+      },
+      {
+        "name": "memory_delete",
+        "property": {
+          "properties": {
+            "participant_id": {"type": "string"},
+            "memory_id": {"type": "string"}
+          }
+        }
+      }
+    ],
+    "data_out": [
+      {
+        "name": "memory_status",
+        "property": {
+          "properties": {
+            "candidate_id": {"type": "string"},
+            "action": {"type": "string"},
+            "status": {"type": "string"},
+            "reason": {"type": "string"},
+            "memory_id": {"type": "string"},
+            "hindsight_sync_state": {"type": "string"}
+          }
+        }
+      },
+      {
+        "name": "memory_result",
+        "property": {
+          "properties": {
+            "query_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "mode": {"type": "string"},
+            "matches_json": {"type": "string"},
+            "answer": {"type": "string"},
+            "hindsight_status": {"type": "string"}
+          }
+        }
+      }
+    ],
+    "cmd_in": [],
+    "cmd_out": [],
+    "audio_frame_in": [],
+    "audio_frame_out": []
+  }
+}

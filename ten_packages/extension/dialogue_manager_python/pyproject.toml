@@ -6,9 +6,9 @@
 #
 
 [project]
-name = "unity-bridge-python"
-description = "Default TEN Framework asynchronous extension template written in Python"
-version = "0.1.0"
+name = "dialogue-manager-python"
+description = "TEN extension for dialogue state and bounded conversation history"
+version = "0.11.77"
 requires-python = ">=3.10"
 dependencies = []
 

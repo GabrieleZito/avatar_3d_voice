@@ -32,6 +32,16 @@
       "type": "extension",
       "name": "perception_event_manager_python",
       "version": "0.11.77"
+    },
+    {
+      "type": "extension",
+      "name": "dialogue_manager_python",
+      "version": "0.11.77"
+    },
+    {
+      "type": "extension",
+      "name": "memory_manager_python",
+      "version": "0.11.77"
     }
   ],
   "tags": [

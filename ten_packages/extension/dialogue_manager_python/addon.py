@@ -9,13 +9,13 @@ from ten_runtime import (
     TenEnv,
     LogLevel,
 )
-from .extension import UnityBridgeExtension
+from .extension import DialogueManagerExtension
 
 
-@register_addon_as_extension("unity_bridge_python")
-class UnityBridgeExtensionAddon(Addon):
+@register_addon_as_extension("dialogue_manager_python")
+class DialogueManagerExtensionAddon(Addon):
     def on_create_instance(
         self, ten_env: TenEnv, name: str, context: object
     ) -> None:
         ten_env.log(LogLevel.INFO, "on_create_instance")
-        ten_env.on_create_instance_done(UnityBridgeExtension(name), context)
+        ten_env.on_create_instance_done(DialogueManagerExtension(name), context)

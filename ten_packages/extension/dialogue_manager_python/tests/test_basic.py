@@ -39,7 +39,7 @@ class ExtensionTesterBasic(AsyncExtensionTester):
 
 def test_basic():
     tester = ExtensionTesterBasic()
-    tester.set_test_mode_single("unity_bridge_python")
+    tester.set_test_mode_single("dialogue_manager_python")
     err = tester.run()
     if err is not None:
         assert False, err.error_message()

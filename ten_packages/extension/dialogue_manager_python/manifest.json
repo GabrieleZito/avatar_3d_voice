@@ -1,0 +1,73 @@
+{
+  "type": "extension",
+  "name": "dialogue_manager_python",
+  "version": "0.11.77",
+  "display_name": {
+    "locales": {
+      "en-US": {
+        "content": "Dialogue Manager"
+      }
+    }
+  },
+  "description": {
+    "locales": {
+      "en-US": {
+        "content": "Maintains bounded conversation history and deterministic dialogue state"
+      }
+    }
+  },
+  "dependencies": [
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77"
+    }
+  ],
+  "package": {
+    "include": [
+      "manifest.json",
+      "property.json",
+      "*.py",
+      "pyproject.toml",
+      "requirements.txt",
+      "docs/**"
+    ]
+  },
+  "api": {
+    "data_in": [
+      {
+        "name": "conversation_event",
+        "property": {
+          "properties": {
+            "event_id": { "type": "string" },
+            "event_type": { "type": "string" },
+            "timestamp_ms": { "type": "int64" },
+            "source": { "type": "string" },
+            "sequence": { "type": "int64" },
+            "data_json": { "type": "string" }
+          }
+        }
+      }
+    ],
+    "data_out": [
+      {
+        "name": "dialogue_state",
+        "property": {
+          "properties": {
+            "revision": { "type": "int64" },
+            "updated_at_ms": { "type": "int64" },
+            "state_json": { "type": "string" },
+            "history_json": { "type": "string" }
+          }
+        }
+      }
+    ],
+    "cmd_in": [],
+    "cmd_out": [],
+    "audio_frame_in": [],
+    "audio_frame_out": []
+  },
+  "scripts": {
+    "test": "tests/bin/start"
+  }
+}
