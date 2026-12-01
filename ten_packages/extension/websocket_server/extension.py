@@ -127,12 +127,17 @@ class WebSocketServerExtension(AsyncExtension):
             await websocket.close(code=1011, reason="TEN extension is not ready")
             return
         if self._client_active:
+            print(
+                "[websocket_server] Rejected client: another client is already connected",
+                flush=True,
+            )
             await websocket.close(code=1013, reason="A Unity client is already connected")
             return
 
         self._client_active = True
         self._samples_sent = 0
         peer = getattr(websocket, "remote_address", None)
+        print(f"[websocket_server] Client connected: {peer}", flush=True)
         self._ten_env.log(LogLevel.INFO, f"Unity connected from {peer}")
         try:
             async for message in websocket:
@@ -161,6 +166,7 @@ class WebSocketServerExtension(AsyncExtension):
                     )
         finally:
             self._client_active = False
+            print(f"[websocket_server] Client disconnected: {peer}", flush=True)
             self._ten_env.log(LogLevel.INFO, f"Unity disconnected from {peer}")
 
     async def _process_json_message(self, message: str) -> None:
@@ -244,10 +250,11 @@ class WebSocketServerExtension(AsyncExtension):
             if error is not None:
                 raise RuntimeError(error.error_message())
 
-        self._ten_env.log(
-            LogLevel.DEBUG,
-            f"Forwarded audio {len(pcm)} bytes at {self._sample_rate} Hz, "
-            f"timestamp={timestamp_ms} ms",
+        print(
+            f"[websocket_server] Received audio chunk: {len(pcm)} bytes, "
+            f"{samples_per_channel} samples/channel at {self._sample_rate} Hz, "
+            f"{self._channels} channel(s), timestamp={timestamp_ms} ms",
+            flush=True,
         )
 
     async def _forward_perception(self, envelope: dict[str, Any]) -> None:
@@ -279,6 +286,18 @@ class WebSocketServerExtension(AsyncExtension):
             "sequence": sequence,
             "payload_json": json.dumps(payload, allow_nan=False, separators=(",", ":")),
         }
+
+        received_message = {
+            "type": message_type,
+            "timestamp_ms": timestamp_ms,
+            "sequence": sequence,
+            "payload": payload,
+        }
+        print(
+            "[websocket_server] Received Unity JSON: "
+            + json.dumps(received_message, allow_nan=False, separators=(",", ":")),
+            flush=True,
+        )
 
         data = Data.create(PERCEPTION_OUTPUT)
         error = data.set_property_from_json(None, json.dumps(properties))

@@ -6,6 +6,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 export PYTHONPATH=ten_packages/system/ten_runtime_python/lib:ten_packages/system/ten_runtime_python/interface
 
+# TEN's Python addon loader needs the shared library for the Python interpreter
+# used to launch this app. Resolve it from that interpreter when not configured.
+if [[ -z "${TEN_PYTHON_LIB_PATH:-}" ]]; then
+  python_lib_path=$(python3 -c 'import os, sysconfig; d=sysconfig.get_config_var("LIBDIR"); n=sysconfig.get_config_var("LDLIBRARY"); print(os.path.join(d, n) if d and n and n.endswith(".so") else "")')
+  if [[ -n "$python_lib_path" && -f "$python_lib_path" ]]; then
+    export TEN_PYTHON_LIB_PATH="$python_lib_path"
+  fi
+fi
+
 # If the Python app imports some modules that are compiled with a different
 # version of libstdc++ (ex: PyTorch), the Python app may encounter confusing
 # errors. To solve this problem, we can preload the correct version of

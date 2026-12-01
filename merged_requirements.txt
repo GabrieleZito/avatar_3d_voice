@@ -4,6 +4,8 @@
 #
 #    pip-compile --output-file=merged_requirements.txt /home/gabriele/Desktop/Progetti/avatar_3d_voice/requirements.in
 #
+annotated-types==0.8.0
+    # via pydantic
 asttokens==3.0.2
     # via audobject
 audeer==2.6.0
@@ -65,10 +67,14 @@ pyarrow==25.0.1
     # via audformat
 pycparser==3.11
     # via cffi
-pygments==2.21.0
-    # via pytest
-pytest==9.2.0
-    # via -r /home/gabriele/Desktop/Progetti/avatar_3d_voice/ten_packages/extension/prosody_analyzer_python/requirements.txt
+pydantic==2.14.4
+    # via -r /home/gabriele/Desktop/Progetti/avatar_3d_voice/ten_packages/extension/websocket_server/requirements.txt
+pydantic-core==2.50.5
+    # via pydantic
+pytest==8.3.4
+    # via
+    #   -r /home/gabriele/Desktop/Progetti/avatar_3d_voice/ten_packages/extension/prosody_analyzer_python/requirements.txt
+    #   -r /home/gabriele/Desktop/Progetti/avatar_3d_voice/ten_packages/extension/websocket_server/requirements.txt
 python-dateutil==3.0.0
     # via pandas
 pytz==2026.6
@@ -88,10 +94,17 @@ tqdm==4.70.1
 typing-extensions==4.16.0
     # via
     #   exceptiongroup
+    #   pydantic
+    #   pydantic-core
     #   soundfile
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via pydantic
 tzdata==2026.6
     # via
     #   pandas
     #   python-dateutil
 uvloop==0.23.0 ; sys_platform != "win32"
     # via -r /home/gabriele/Desktop/Progetti/avatar_3d_voice/ten_packages/system/ten_runtime_python/requirements.txt
+websockets==16.1.1
+    # via -r /home/gabriele/Desktop/Progetti/avatar_3d_voice/ten_packages/extension/websocket_server/requirements.txt

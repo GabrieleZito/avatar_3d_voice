@@ -50,8 +50,8 @@
     {
       "type": "extension",
       "name": "websocket_server",
-      "version": "0.0.2",
-      "hash": "44bfb55a82249e1496de770cdc45f3152e12357af19d57d6df9d1dc6a2e47ddc",
+      "version": "0.0.3",
+      "hash": "ff42b84f12acce06ec8816e619862d8927e81c35048e473b570951683125030a",
       "dependencies": [
         {
           "type": "system",
