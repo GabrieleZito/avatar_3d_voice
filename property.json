@@ -13,7 +13,6 @@
               "addon": "prosody_analyzer_python",
               "extension_group": "default",
               "property": {
-                "role": "analyzer",
                 "hop_seconds": 1.0,
                 "window_seconds": 2.0
               }
@@ -24,13 +23,11 @@
               "addon": "websocket_server",
               "extension_group": "default",
               "property": {
-                "port": 8765,
-                "params": {},
-                "dump": false,
-                "bytes_per_sample": 2,
-                "channels": 1,
                 "host": "127.0.0.1",
-                "sample_rate": 16000
+                "port": 8765,
+                "sample_rate": 16000,
+                "channels": 1,
+                "bytes_per_sample": 2
               }
             }
           ],

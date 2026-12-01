@@ -10,9 +10,21 @@ tman install
 
 ## Ingresso da Unity
 
-Il grafo include `websocket_server` su `ws://127.0.0.1:8765`, collegato al prosody analyzer tramite l’uscita audio TEN `pcm_frame`. Il manifest dell’addon indica che l’audio deve arrivare come PCM codificato in base64; il nodo è configurato per 16 kHz, mono, 16 bit.
+Il grafo avvia `websocket_server` su `ws://127.0.0.1:8765` e inoltra l'audio ricevuto al prosody analyzer come TEN `AudioFrame` sulla porta `pcm_frame`. Il server accetta audio PCM signed 16-bit little-endian, 16 kHz mono, sia in un messaggio WebSocket binario (byte PCM grezzi) sia in JSON con il PCM codificato in Base64:
 
-Il prosody analyzer riceve soltanto l’audio. I metadati e i segnali LR-ASD, engagement e head pose andranno collegati a un modulo dedicato; il manifest di `websocket_server` espone solo un’uscita dati generica `pcm_frame`, senza porte specifiche per questi segnali.
+```json
+{"v":1,"type":"audio","audio":"<base64 PCM S16LE>","timestamp_ms":1200,"sequence":7}
+```
+
+La repository Unity cattura il microfono, converte l'audio in mono a 16 kHz e usa campioni `float`; prima dell'invio vanno convertiti in PCM16 little-endian e codificati in Base64. Inviare ogni porzione una sola volta: `AudioCapture` espone anche un buffer mobile di un secondo, che non va reinviato a ogni frame di Unity.
+
+I messaggi JSON di percezione (per esempio `lrasd`, `engagement` o `head_pose`) vengono inoltrati intatti come JSON serializzato sulla porta dati TEN `unity_perception`; il loro `payload` può contenere la struttura definita dal mittente:
+
+```json
+{"v":1,"type":"head_pose","timestamp_ms":1234,"sequence":8,"payload":{"track_id":3,"pitch":1.2,"yaw":-4.5,"roll":0.3}}
+```
+
+Il prosody analyzer riceve soltanto l'audio. La porta `unity_perception` è disponibile per collegare in seguito un modulo dedicato ai segnali non audio.
 
 Per avviare l'interfaccia grafica
 
@@ -32,3 +44,8 @@ tman create extension prosody_analyzer_python --template default_async_extension
 ```
 
 Andare nel manifest.json delle singole estensioni per vedere quali sono i dati che accetta in input e quali sono gli output
+
+Estensioni installate:
+
+- `websocket_server` - server WebSocket locale per audio Unity e messaggi JSON
+- `prosody_analyzer_python` - analizza l'audio con openSMILE

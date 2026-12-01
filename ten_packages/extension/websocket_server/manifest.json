@@ -77,6 +77,7 @@
     "include": [
       "manifest.json",
       "property.json",
+      "*.py",
       "tests/**.py",
       "tests/bin/*",
       "pyproject.toml",
@@ -102,16 +103,6 @@
         },
         "bytes_per_sample": {
           "type": "int32"
-        },
-        "dump": {
-          "type": "bool"
-        },
-        "dump_path": {
-          "type": "string"
-        },
-        "params": {
-          "type": "object",
-          "properties": {}
         }
       }
     },
@@ -127,15 +118,21 @@
             }
           }
         }
+      },
+      {
+        "name": "unity_perception",
+        "property": {
+          "properties": {
+            "message_type": { "type": "string" },
+            "timestamp_ms": { "type": "int64" },
+            "sequence": { "type": "int64" },
+            "payload_json": { "type": "string" }
+          }
+        }
       }
     ],
     "cmd_in": [],
     "cmd_out": [],
-    "audio_frame_in": [
-      {
-        "name": "pcm_frame"
-      }
-    ],
     "audio_frame_out": [
       {
         "name": "pcm_frame"

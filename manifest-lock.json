@@ -2,18 +2,6 @@
   "version": 1,
   "packages": [
     {
-      "type": "extension",
-      "name": "websocket_server",
-      "version": "0.0.2",
-      "hash": "44bfb55a82249e1496de770cdc45f3152e12357af19d57d6df9d1dc6a2e47ddc",
-      "dependencies": [
-        {
-          "type": "system",
-          "name": "ten_runtime_python"
-        }
-      ]
-    },
-    {
       "type": "system",
       "name": "ten_runtime",
       "version": "0.11.77",
@@ -52,6 +40,18 @@
       "name": "prosody_analyzer_python",
       "version": "0.11.77",
       "hash": "feb26ebbbeb27e6ca478c0aa0470545820ce921bf91afe8fe749c181c76f7f8f",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "name": "websocket_server",
+      "version": "0.0.2",
+      "hash": "44bfb55a82249e1496de770cdc45f3152e12357af19d57d6df9d1dc6a2e47ddc",
       "dependencies": [
         {
           "type": "system",
