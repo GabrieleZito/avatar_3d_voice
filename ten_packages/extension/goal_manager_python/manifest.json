@@ -1,0 +1,94 @@
+{
+  "type": "extension",
+  "name": "goal_manager_python",
+  "version": "0.11.77",
+  "display_name": {"locales": {"en-US": {"content": "Goal Manager"}}},
+  "description": {"locales": {"en-US": {"content": "Persists and dynamically updates MIRA-compatible goal trees"}}},
+  "dependencies": [
+    {"type": "system", "name": "ten_runtime_python", "version": "0.11.77"}
+  ],
+  "package": {
+    "include": ["manifest.json", "property.json", "*.py", "pyproject.toml", "docs/**"]
+  },
+  "api": {
+    "property": {
+      "properties": {
+        "database_path": {"type": "string"}
+      }
+    },
+    "data_in": [
+      {
+        "name": "goal_tree_update",
+        "property": {
+          "properties": {
+            "participant_id": {"type": "string"},
+            "update_id": {"type": "string"},
+            "operation": {"type": "string"},
+            "tree_json": {"type": "string"},
+            "goal_id": {"type": "string"},
+            "source_event_id": {"type": "string"},
+            "expected_revision": {"type": "int64"}
+          }
+        }
+      },
+      {
+        "name": "goal_observation",
+        "property": {
+          "properties": {
+            "participant_id": {"type": "string"},
+            "observation_id": {"type": "string"},
+            "goal_id": {"type": "string"},
+            "status": {"type": "string"},
+            "information": {"type": "string"},
+            "score": {"type": "string"},
+            "source_event_id": {"type": "string"},
+            "observed_at_ms": {"type": "int64"}
+          }
+        }
+      },
+      {
+        "name": "goal_query",
+        "property": {
+          "properties": {
+            "query_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "goal_id": {"type": "string"},
+            "limit": {"type": "int32"}
+          }
+        }
+      }
+    ],
+    "data_out": [
+      {
+        "name": "goal_status",
+        "property": {
+          "properties": {
+            "participant_id": {"type": "string"},
+            "revision": {"type": "int64"},
+            "update_id": {"type": "string"},
+            "observation_id": {"type": "string"},
+            "reason": {"type": "string"},
+            "goal_tree_json": {"type": "string"}
+          }
+        }
+      },
+      {
+        "name": "goal_result",
+        "property": {
+          "properties": {
+            "query_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "revision": {"type": "int64"},
+            "goal_tree_json": {"type": "string"},
+            "unsatisfied_goals_json": {"type": "string"},
+            "next_goal_json": {"type": "string"}
+          }
+        }
+      }
+    ],
+    "cmd_in": [],
+    "cmd_out": [],
+    "audio_frame_in": [],
+    "audio_frame_out": []
+  }
+}
