@@ -65,17 +65,27 @@ Il prosody analyzer riceve soltanto l'audio. La porta `unity_perception` è disp
 
 ## Event manager
 
-`perception_event_manager_python` raccoglie i JSON Unity (`head_pose`, `lrasd`, `engagement`), le trascrizioni Deepgram e le feature di prosodia. Li normalizza in messaggi `conversation_event` con `event_id`, `event_type`, `timestamp_ms`, `source`, `sequence` e `data_json`, collegati al Dialogue Manager.
+`perception_event_manager_python` raccoglie i JSON Unity (`head_pose`, `lrasd`, `engagement`), le trascrizioni Deepgram e le feature di prosodia. Li normalizza in messaggi `conversation_event` con `event_id`, `event_type`, `timestamp_ms`, `source`, `sequence` e `data_json`, collegati al Dialogue Manager e all'LLM Interpreter.
 
-`dialogue_manager_python` riceve quegli eventi, conserva gli ultimi 100 in memoria e pubblica `dialogue_state` con lo stato corrente e la cronologia serializzati. Lo stato si azzera quando l'estensione si riavvia; il modulo non usa ancora un LLM né una memoria persistente.
+`dialogue_manager_python` riceve gli eventi percettivi e l'evento `llm_interpretation`, conserva gli ultimi 100 e pubblica `dialogue_state` con trascrizione, intent, topic e cronologia. Lo stato dialogico si azzera quando l'estensione si riavvia.
+
+## LLM Interpreter e State Integration
+
+`llm_interpreter_python` aggrega i segmenti finali ASR, recupera il goal tree da `goal_manager_python` e le memorie pertinenti da `memory_manager_python`, poi invia il turno a Ollama (`POST /api/chat`, risposta JSON). La risposta strutturata contiene speech act, intent, entità, goal tree patch in formato MIRA, goal observations e memory candidates. Il modulo valida l'output, invia gli aggiornamenti ai rispettivi manager e pubblica un evento `llm_interpretation` nel Dialogue Manager.
+
+Per abilitarlo, avvia Ollama e assicurati che il modello configurato sia già disponibile in Ollama. Le proprietà predefinite sono `OLLAMA_BASE_URL=http://127.0.0.1:11434` e `OLLAMA_MODEL=llama3.1`; puoi cambiarle nell'ambiente dell'app. L'API di chat usa il campo `format: "json"` ([documentazione Ollama](https://docs.ollama.com/api/chat)). Se Ollama non è raggiungibile, il modulo registra l'errore e non invia interpretazioni, goal observations o memory candidates; la trascrizione e gli aggiornamenti percettivi continuano a raggiungere il Dialogue Manager.
 
 ## Memory manager
 
 `memory_manager_python` è separato dal Dialogue Manager. Riceve i `memory_candidate` prodotti dall'LLM Interpreter, scarta quelli sotto le soglie di affidabilità/utilità, deduplica i fatti uguali e conserva come conflitti i valori discordanti. Un candidate con `replace_memory_id` aggiorna esplicitamente un fatto precedente. SQLite mantiene fatti strutturati e provenienza; Hindsight aggiunge retain, recall e reflect in un bank per partecipante. `memory_delete` rimuove un fatto e le relative evidenze e inoltra la cancellazione a Hindsight. La ricerca è sempre limitata al `participant_id`.
 
-Le soglie iniziali sono `minimum_confidence=0.6` e `minimum_utility=0.5`. Il nodo è predisposto, ma gli ingressi vanno collegati all'LLM Interpreter e ai moduli che richiederanno il recupero. Per usare Hindsight, avvia il suo servizio separatamente e imposta `HINDSIGHT_BASE_URL`; il servizio richiede anche un provider LLM configurato.
+Le soglie iniziali sono `minimum_confidence=0.6` e `minimum_utility=0.5`. L'LLM Interpreter interroga questo manager prima di interpretare ogni turno e inoltra i candidati che superano la validazione.
 
 Per abilitare Hindsight, configura `HINDSIGHT_BASE_URL` e, se necessario, `HINDSIGHT_API_KEY` nell'ambiente dell'app. Il servizio Hindsight deve essere avviato separatamente e configurato con un provider LLM. Senza il servizio, il registro SQLite resta disponibile.
+
+## Goal manager
+
+`goal_manager_python` adatta il formato dell'albero e la gestione degli stati del progetto [MIRA](https://github.com/ls-cnr/MIRA) al grafo TEN. Conserva per partecipante alberi `{"goals": [...]}` con campi MIRA (`goal_id`, `goal_type`, `goal_name`, `description`, `status`, `information`, `score`, `goal_link`, `children`). L'LLM Interpreter legge l'albero prima di ogni turno, invia nuovi rami con `merge` e applica le `goal_observation`; il manager ricalcola gli stati compositi e restituisce il prossimo goal da affrontare.
 
 Per avviare l'interfaccia grafica
 
@@ -104,3 +114,5 @@ Estensioni installate:
 - `perception_event_manager_python` - normalizza gli eventi percettivi
 - `dialogue_manager_python` - mantiene stato e cronologia conversazionale
 - `memory_manager_python` - conserva e recupera memorie strutturate e semantiche
+- `goal_manager_python` - mantiene obiettivi gerarchici e informazioni raccolte
+- `llm_interpreter_python` - interpreta i turni con Ollama e integra goal, memoria e Dialogue State

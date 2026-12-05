@@ -69,6 +69,29 @@
                 "minimum_confidence": 0.6,
                 "minimum_utility": 0.5
               }
+            },
+            {
+              "type": "extension",
+              "name": "goal_manager",
+              "addon": "goal_manager_python",
+              "extension_group": "default",
+              "property": {
+                "database_path": "data/goals.sqlite3"
+              }
+            },
+            {
+              "type": "extension",
+              "name": "llm_interpreter",
+              "addon": "llm_interpreter_python",
+              "extension_group": "default",
+              "property": {
+                "ollama_base_url": "${env:OLLAMA_BASE_URL|http://127.0.0.1:11434}",
+                "ollama_model": "${env:OLLAMA_MODEL|llama3.1}",
+                "request_timeout_seconds": 45.0,
+                "turn_flush_delay_seconds": 0.8,
+                "context_timeout_seconds": 10.0,
+                "default_participant_id": "default"
+              }
             }
           ],
           "connections": [
@@ -196,6 +219,117 @@
                   "dest": [
                     {
                       "extension": "dialogue_manager"
+                    },
+                    {
+                      "extension": "llm_interpreter"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "dialogue_manager",
+              "data": [
+                {
+                  "name": "dialogue_state",
+                  "dest": [
+                    {
+                      "extension": "llm_interpreter"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "goal_manager",
+              "data": [
+                {
+                  "name": "goal_result",
+                  "dest": [
+                    {
+                      "extension": "llm_interpreter"
+                    }
+                  ]
+                },
+                {
+                  "name": "goal_status",
+                  "dest": [
+                    {
+                      "extension": "llm_interpreter"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "memory_manager",
+              "data": [
+                {
+                  "name": "memory_result",
+                  "dest": [
+                    {
+                      "extension": "llm_interpreter"
+                    }
+                  ]
+                },
+                {
+                  "name": "memory_status",
+                  "dest": [
+                    {
+                      "extension": "llm_interpreter"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "llm_interpreter",
+              "data": [
+                {
+                  "name": "conversation_event",
+                  "dest": [
+                    {
+                      "extension": "dialogue_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "goal_query",
+                  "dest": [
+                    {
+                      "extension": "goal_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "goal_tree_update",
+                  "dest": [
+                    {
+                      "extension": "goal_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "goal_observation",
+                  "dest": [
+                    {
+                      "extension": "goal_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "memory_query",
+                  "dest": [
+                    {
+                      "extension": "memory_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "memory_candidate",
+                  "dest": [
+                    {
+                      "extension": "memory_manager"
                     }
                   ]
                 }

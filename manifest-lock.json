@@ -112,6 +112,30 @@
       ]
     },
     {
+      "type": "extension",
+      "name": "goal_manager_python",
+      "version": "0.11.77",
+      "hash": "6bad6b518253829cacb1f96759380e7814ed64ddc53b2dd297741a7bd59b8d6e",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ]
+    },
+    {
+      "type": "extension",
+      "name": "llm_interpreter_python",
+      "version": "0.11.77",
+      "hash": "026459f3a666207b1fcc80a7b460cf97b24df9ba441e6ad7542f90861975786e",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ]
+    },
+    {
       "type": "system",
       "name": "ten_ai_base",
       "version": "0.7.66",

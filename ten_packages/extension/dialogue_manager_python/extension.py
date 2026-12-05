@@ -132,6 +132,8 @@ class DialogueManagerExtension(AsyncExtension):
             },
             "turn_state": {"turn_available": None},
             "last_transcript": None,
+            "last_intent": None,
+            "last_interpretation": None,
             "latest_events": {},
             "last_event": None,
             "updated_at_ms": 0,
@@ -172,6 +174,25 @@ class DialogueManagerExtension(AsyncExtension):
                     "language": event_data.get("language", ""),
                     "speaker_id": str(speaker_id) if speaker_id is not None else None,
                 }
+
+        elif event_type == "llm_interpretation":
+            # Integrate semantic results into the dialogue state for downstream policy.
+            self._state["last_interpretation"] = event_data
+            intent = event_data.get("intent")
+            if isinstance(intent, dict):
+                self._state["last_intent"] = intent
+            conversation = event_data.get("conversation")
+            if isinstance(conversation, dict):
+                for field in ("topic", "subtopic"):
+                    value = conversation.get(field)
+                    if isinstance(value, str) and value.strip():
+                        self._state["conversational_context"][field] = value
+            addressee = event_data.get("addressee")
+            if isinstance(addressee, str) and addressee:
+                self._state["interaction_state"]["probable_addressee"] = addressee
+            ambiguities = event_data.get("ambiguities")
+            if isinstance(ambiguities, list):
+                self._state["interaction_state"]["ambiguities"] = ambiguities
 
         elif event_type == "head_pose":
             # Use Unity's track ID to associate pose updates with a participant.

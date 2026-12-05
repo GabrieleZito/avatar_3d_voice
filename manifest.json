@@ -42,6 +42,16 @@
       "type": "extension",
       "name": "memory_manager_python",
       "version": "0.11.77"
+    },
+    {
+      "type": "extension",
+      "name": "goal_manager_python",
+      "version": "0.11.77"
+    },
+    {
+      "type": "extension",
+      "name": "llm_interpreter_python",
+      "version": "0.11.77"
     }
   ],
   "tags": [

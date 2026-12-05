@@ -1,0 +1,6 @@
+[project]
+name = "llm-interpreter-python"
+description = "MIRA-inspired conversation interpretation and TEN state integration"
+version = "0.11.77"
+requires-python = ">=3.10"
+dependencies = []
