@@ -63,6 +63,33 @@ I messaggi JSON di percezione (per esempio `lrasd`, `engagement` o `head_pose`) 
 
 Il prosody analyzer riceve soltanto l'audio. La porta `unity_perception` è disponibile per collegare in seguito un modulo dedicato ai segnali non audio.
 
+## Provare le estensioni singolarmente
+
+Il grafo predefinito include `debug_logger_python` come uscita del `prosody_analyzer`: il percorso di prova è WebSocket → prosody analyzer → logger. Invia audio da Unity e il terminale mostrerà `prosody_features` prodotto da openSMILE. Se colleghi il logger a una porta audio, stampa solo i metadati del frame, non i campioni PCM.
+
+Per provare un'altra estensione, collega le uscite del WebSocket ai suoi ingressi compatibili e aggiungi il logger come destinazione della sua porta di uscita. Per esempio, la connessione di `prosody_features` al logger è:
+
+```json
+{
+  "extension": "prosody_analyzer",
+  "data": [
+    {
+      "name": "prosody_features",
+      "dest": [
+        { "extension": "perception_event_manager" },
+        { "extension": "prosody_debug_logger" }
+      ]
+    }
+  ]
+}
+```
+
+Per un altro modulo crea un nodo logger con addon `debug_logger_python` e imposta `source_label` al nome dell'estensione osservata. Usa un logger distinto per ogni modulo da diagnosticare.
+
+Il logger dichiara i nomi delle porte dati attualmente usate dalle estensioni di questo progetto nel proprio `manifest.json`. Se aggiungi una nuova porta dati a un'estensione, aggiungi lo stesso nome e il relativo schema alla sezione `api.data_in` del logger. Le porte audio sono separate da quelle dati: per collegare l'audio, aggiungi una destinazione nella sezione `audio_frame` e dichiara quella porta in `audio_frame_in`.
+
+Il WebSocket fornisce frame audio `pcm_frame` e messaggi dati `unity_perception` (oltre ai metadati audio `pcm_frame`). Si può collegarlo direttamente solo a un'estensione che accetta una di queste porte e quel formato. Per provare, ad esempio, un modulo che richiede `conversation_event` o `memory_candidate`, serve un produttore o un adapter che costruisca quel messaggio. Il grafo TEN è statico: per passare a un'altra estensione da testare si modificano i collegamenti in `property.json`.
+
 ## Event manager
 
 `perception_event_manager_python` raccoglie i JSON Unity (`head_pose`, `lrasd`, `engagement`), le trascrizioni Deepgram e le feature di prosodia. Li normalizza in messaggi `conversation_event` con `event_id`, `event_type`, `timestamp_ms`, `source`, `sequence` e `data_json`, collegati al Dialogue Manager e all'LLM Interpreter.
@@ -116,3 +143,4 @@ Estensioni installate:
 - `memory_manager_python` - conserva e recupera memorie strutturate e semantiche
 - `goal_manager_python` - mantiene obiettivi gerarchici e informazioni raccolte
 - `llm_interpreter_python` - interpreta i turni con Ollama e integra goal, memoria e Dialogue State
+- `debug_logger_python` - stampa nel terminale i messaggi e i metadati multimediali collegati

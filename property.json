@@ -1,5 +1,26 @@
 {
   "ten": {
+    "log": {
+      "handlers": [
+        {
+          "matchers": [
+            {
+              "level": "info"
+            }
+          ],
+          "formatter": {
+            "type": "plain",
+            "colored": true
+          },
+          "emitter": {
+            "type": "console",
+            "config": {
+              "stream": "stdout"
+            }
+          }
+        }
+      ]
+    },
     "predefined_graphs": [
       {
         "name": "avatar_3d_voice",
@@ -92,6 +113,16 @@
                 "context_timeout_seconds": 10.0,
                 "default_participant_id": "default"
               }
+            },
+            {
+              "type": "extension",
+              "name": "prosody_debug_logger",
+              "addon": "debug_logger_python",
+              "extension_group": "default",
+              "property": {
+                "source_label": "prosody_analyzer",
+                "max_payload_chars": 4000
+              }
             }
           ],
           "connections": [
@@ -137,6 +168,9 @@
                   "dest": [
                     {
                       "extension": "perception_event_manager"
+                    },
+                    {
+                      "extension": "prosody_debug_logger"
                     }
                   ]
                 }

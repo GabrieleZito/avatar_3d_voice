@@ -1,0 +1,665 @@
+{
+  "type": "extension",
+  "name": "debug_logger_python",
+  "version": "0.1.0",
+  "display_name": {
+    "locales": {
+      "en-US": {
+        "content": "Debug Logger (Python)"
+      }
+    }
+  },
+  "description": {
+    "locales": {
+      "en-US": {
+        "content": "Prints connected TEN data messages and media metadata to stdout"
+      }
+    }
+  },
+  "dependencies": [
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77"
+    }
+  ],
+  "package": {
+    "include": [
+      "manifest.json",
+      "property.json",
+      "*.py",
+      "pyproject.toml"
+    ]
+  },
+  "api": {
+    "property": {
+      "properties": {
+        "source_label": {
+          "type": "string"
+        },
+        "max_payload_chars": {
+          "type": "int32"
+        }
+      }
+    },
+    "data_in": [
+      {
+        "name": "pcm_frame",
+        "property": {
+          "properties": {
+            "metadata": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        }
+      },
+      {
+        "name": "unity_perception",
+        "property": {
+          "properties": {
+            "message_type": {
+              "type": "string"
+            },
+            "timestamp_ms": {
+              "type": "int64"
+            },
+            "sequence": {
+              "type": "int64"
+            },
+            "payload_json": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "prosody_features",
+        "property": {
+          "properties": {
+            "feature_set": {
+              "type": "string"
+            },
+            "sample_rate": {
+              "type": "int32"
+            },
+            "window_start_ms": {
+              "type": "int64"
+            },
+            "window_end_ms": {
+              "type": "int64"
+            },
+            "features_json": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "conversation_event",
+        "property": {
+          "properties": {
+            "event_id": {
+              "type": "string"
+            },
+            "event_type": {
+              "type": "string"
+            },
+            "timestamp_ms": {
+              "type": "int64"
+            },
+            "source": {
+              "type": "string"
+            },
+            "sequence": {
+              "type": "int64"
+            },
+            "data_json": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "dialogue_state",
+        "property": {
+          "properties": {
+            "revision": {
+              "type": "int64"
+            },
+            "updated_at_ms": {
+              "type": "int64"
+            },
+            "state_json": {
+              "type": "string"
+            },
+            "history_json": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "memory_status",
+        "property": {
+          "properties": {
+            "candidate_id": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "memory_id": {
+              "type": "string"
+            },
+            "hindsight_sync_state": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "memory_result",
+        "property": {
+          "properties": {
+            "query_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string"
+            },
+            "matches_json": {
+              "type": "string"
+            },
+            "answer": {
+              "type": "string"
+            },
+            "hindsight_status": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "goal_status",
+        "property": {
+          "properties": {
+            "participant_id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "int64"
+            },
+            "update_id": {
+              "type": "string"
+            },
+            "observation_id": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "goal_tree_json": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "goal_result",
+        "property": {
+          "properties": {
+            "query_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "int64"
+            },
+            "goal_tree_json": {
+              "type": "string"
+            },
+            "unsatisfied_goals_json": {
+              "type": "string"
+            },
+            "next_goal_json": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "goal_query",
+        "property": {
+          "properties": {
+            "query_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "goal_id": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "int32"
+            }
+          }
+        }
+      },
+      {
+        "name": "goal_tree_update",
+        "property": {
+          "properties": {
+            "participant_id": {
+              "type": "string"
+            },
+            "update_id": {
+              "type": "string"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "tree_json": {
+              "type": "string"
+            },
+            "source_event_id": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "goal_observation",
+        "property": {
+          "properties": {
+            "participant_id": {
+              "type": "string"
+            },
+            "observation_id": {
+              "type": "string"
+            },
+            "goal_id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "information": {
+              "type": "string"
+            },
+            "score": {
+              "type": "string"
+            },
+            "source_event_id": {
+              "type": "string"
+            },
+            "observed_at_ms": {
+              "type": "int64"
+            }
+          }
+        }
+      },
+      {
+        "name": "memory_query",
+        "property": {
+          "properties": {
+            "query_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "int32"
+            },
+            "mode": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "memory_candidate",
+        "property": {
+          "properties": {
+            "candidate_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "predicate": {
+              "type": "string"
+            },
+            "value_json": {
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "category": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "float32"
+            },
+            "utility_score": {
+              "type": "float32"
+            },
+            "source_event_id": {
+              "type": "string"
+            },
+            "observed_at_ms": {
+              "type": "int64"
+            },
+            "is_ephemeral": {
+              "type": "bool"
+            }
+          }
+        }
+      },
+      {
+        "name": "asr_result",
+        "property": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "final": {
+              "type": "bool"
+            },
+            "start_ms": {
+              "type": "int64"
+            },
+            "duration_ms": {
+              "type": "int64"
+            },
+            "language": {
+              "type": "string"
+            },
+            "words": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "word": {
+                    "type": "string"
+                  },
+                  "start_ms": {
+                    "type": "int64"
+                  },
+                  "duration_ms": {
+                    "type": "int64"
+                  },
+                  "stable": {
+                    "type": "bool"
+                  }
+                }
+              }
+            },
+            "metadata": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                },
+                "asr_info": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "final",
+          "start_ms",
+          "duration_ms",
+          "language"
+        ]
+      },
+      {
+        "name": "asr_finalize_end",
+        "property": {
+          "properties": {
+            "finalize_id": {
+              "type": "string"
+            },
+            "metadata": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "error",
+        "property": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "code": {
+              "type": "int64"
+            },
+            "message": {
+              "type": "string"
+            },
+            "vendor_info": {
+              "type": "object",
+              "properties": {
+                "vendor": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            },
+            "metadata": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "module",
+          "code",
+          "message"
+        ]
+      },
+      {
+        "name": "metrics",
+        "property": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "vendor": {
+              "type": "string"
+            },
+            "metrics": {
+              "type": "object",
+              "properties": {}
+            },
+            "metadata": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "module",
+          "vendor",
+          "metrics"
+        ]
+      },
+      {
+        "name": "provide_features",
+        "property": {
+          "properties": {
+            "features": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        },
+        "required": [
+          "features"
+        ]
+      },
+      {
+        "name": "connection_status_changed",
+        "property": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "vendor_info": {
+              "type": "object",
+              "properties": {
+                "vendor": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            },
+            "current": {
+              "type": "string"
+            },
+            "last": {
+              "type": "string"
+            },
+            "code": {
+              "type": "int64"
+            },
+            "message": {
+              "type": "string"
+            },
+            "metadata": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                },
+                "vendor_metadata": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "connected",
+        "property": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "vendor": {
+              "type": "string"
+            },
+            "metadata": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "disconnected",
+        "property": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "vendor": {
+              "type": "string"
+            },
+            "metadata": {
+              "type": "object",
+              "properties": {
+                "session_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    ],
+    "data_out": [],
+    "cmd_in": [],
+    "cmd_out": [],
+    "audio_frame_in": [
+      {
+        "name": "pcm_frame"
+      }
+    ],
+    "audio_frame_out": []
+  }
+}

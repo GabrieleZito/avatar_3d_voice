@@ -1,0 +1,5 @@
+[project]
+name = "debug-logger-python"
+version = "0.1.0"
+description = "TEN extension that prints connected data and media metadata"
+requires-python = ">=3.10"

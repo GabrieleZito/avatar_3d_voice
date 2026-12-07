@@ -136,6 +136,18 @@
       ]
     },
     {
+      "type": "extension",
+      "name": "debug_logger_python",
+      "version": "0.1.0",
+      "hash": "38bb27bc072531cc2137e88c9f6ac0a1fca5dda9c28787abbff2446bfda9e9bc",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ]
+    },
+    {
       "type": "system",
       "name": "ten_ai_base",
       "version": "0.7.66",
