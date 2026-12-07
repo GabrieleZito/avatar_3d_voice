@@ -69,7 +69,10 @@
               "name": "perception_event_manager",
               "addon": "perception_event_manager_python",
               "extension_group": "default",
-              "property": {}
+              "property": {
+                "correlation_window_ms": 250,
+                "dedup_ttl_ms": 10000
+              }
             },
             {
               "type": "extension",

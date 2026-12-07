@@ -116,6 +116,15 @@
             },
             "data_json": {
               "type": "string"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "related_event_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           }
         }

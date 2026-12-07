@@ -1,1 +1,4 @@
-{}
+{
+  "correlation_window_ms": 250,
+  "dedup_ttl_ms": 10000
+}

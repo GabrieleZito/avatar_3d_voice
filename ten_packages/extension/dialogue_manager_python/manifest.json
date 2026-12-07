@@ -12,7 +12,7 @@
   "description": {
     "locales": {
       "en-US": {
-        "content": "Maintains bounded conversation history and deterministic dialogue state"
+        "content": "Maintains participant, speaker, interaction, and conversation state from normalized events"
       }
     }
   },
@@ -39,12 +39,33 @@
         "name": "conversation_event",
         "property": {
           "properties": {
-            "event_id": { "type": "string" },
-            "event_type": { "type": "string" },
-            "timestamp_ms": { "type": "int64" },
-            "source": { "type": "string" },
-            "sequence": { "type": "int64" },
-            "data_json": { "type": "string" }
+            "event_id": {
+              "type": "string"
+            },
+            "event_type": {
+              "type": "string"
+            },
+            "timestamp_ms": {
+              "type": "int64"
+            },
+            "source": {
+              "type": "string"
+            },
+            "sequence": {
+              "type": "int64"
+            },
+            "data_json": {
+              "type": "string"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "related_event_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }
@@ -54,10 +75,18 @@
         "name": "dialogue_state",
         "property": {
           "properties": {
-            "revision": { "type": "int64" },
-            "updated_at_ms": { "type": "int64" },
-            "state_json": { "type": "string" },
-            "history_json": { "type": "string" }
+            "revision": {
+              "type": "int64"
+            },
+            "updated_at_ms": {
+              "type": "int64"
+            },
+            "state_json": {
+              "type": "string"
+            },
+            "history_json": {
+              "type": "string"
+            }
           }
         }
       }

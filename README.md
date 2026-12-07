@@ -92,9 +92,9 @@ Il WebSocket fornisce frame audio `pcm_frame` e messaggi dati `unity_perception`
 
 ## Event manager
 
-`perception_event_manager_python` raccoglie i JSON Unity (`head_pose`, `lrasd`, `engagement`), le trascrizioni Deepgram e le feature di prosodia. Li normalizza in messaggi `conversation_event` con `event_id`, `event_type`, `timestamp_ms`, `source`, `sequence` e `data_json`, collegati al Dialogue Manager e all'LLM Interpreter.
+`perception_event_manager_python` raccoglie i JSON Unity (`head_pose`, `lrasd`, `engagement`), le trascrizioni Deepgram e le feature di prosodia. Li normalizza in messaggi `conversation_event`, elimina retry identici per 10 secondi e associa gli eventi correlati in una finestra di 250 ms con `correlation_id` e `related_event_ids`. I timestamp Unity sono correlati all'audio solo se il mittente fornisce un ID condiviso o `audio_timestamp_ms`.
 
-`dialogue_manager_python` riceve gli eventi percettivi e l'evento `llm_interpretation`, conserva gli ultimi 100 e pubblica `dialogue_state` con trascrizione, intent, topic e cronologia. Lo stato dialogico si azzera quando l'estensione si riavvia.
+`dialogue_manager_python` riceve gli eventi percettivi e l'evento `llm_interpretation`, conserva gli ultimi 100 e pubblica `dialogue_state` con partecipanti, speaker, segnali percettivi, trascrizione, intent, topic, destinatario probabile, disponibilità del turno e interazioni in sospeso. Lo stato dialogico si azzera quando l'estensione si riavvia; il manager conserva il contesto, ma non decide se l'avatar debba parlare.
 
 ## LLM Interpreter e State Integration
 

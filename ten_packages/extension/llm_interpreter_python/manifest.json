@@ -2,23 +2,57 @@
   "type": "extension",
   "name": "llm_interpreter_python",
   "version": "0.11.77",
-  "display_name": {"locales": {"en-US": {"content": "LLM Interpreter"}}},
-  "description": {"locales": {"en-US": {"content": "Interprets final speech with Ollama and integrates goals, memories, and dialogue context"}}},
+  "display_name": {
+    "locales": {
+      "en-US": {
+        "content": "LLM Interpreter"
+      }
+    }
+  },
+  "description": {
+    "locales": {
+      "en-US": {
+        "content": "Interprets final speech with Ollama and integrates goals, memories, and dialogue context"
+      }
+    }
+  },
   "dependencies": [
-    {"type": "system", "name": "ten_runtime_python", "version": "0.11.77"}
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77"
+    }
   ],
   "package": {
-    "include": ["manifest.json", "property.json", "*.py", "pyproject.toml", "docs/**"]
+    "include": [
+      "manifest.json",
+      "property.json",
+      "*.py",
+      "pyproject.toml",
+      "docs/**"
+    ]
   },
   "api": {
     "property": {
       "properties": {
-        "ollama_base_url": {"type": "string"},
-        "ollama_model": {"type": "string"},
-        "request_timeout_seconds": {"type": "float32"},
-        "turn_flush_delay_seconds": {"type": "float32"},
-        "context_timeout_seconds": {"type": "float32"},
-        "default_participant_id": {"type": "string"}
+        "ollama_base_url": {
+          "type": "string"
+        },
+        "ollama_model": {
+          "type": "string"
+        },
+        "request_timeout_seconds": {
+          "type": "float32"
+        },
+        "turn_flush_delay_seconds": {
+          "type": "float32"
+        },
+        "context_timeout_seconds": {
+          "type": "float32"
+        },
+        "default_participant_id": {
+          "type": "string"
+        }
       }
     },
     "data_in": [
@@ -26,12 +60,33 @@
         "name": "conversation_event",
         "property": {
           "properties": {
-            "event_id": {"type": "string"},
-            "event_type": {"type": "string"},
-            "timestamp_ms": {"type": "int64"},
-            "source": {"type": "string"},
-            "sequence": {"type": "int64"},
-            "data_json": {"type": "string"}
+            "event_id": {
+              "type": "string"
+            },
+            "event_type": {
+              "type": "string"
+            },
+            "timestamp_ms": {
+              "type": "int64"
+            },
+            "source": {
+              "type": "string"
+            },
+            "sequence": {
+              "type": "int64"
+            },
+            "data_json": {
+              "type": "string"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "related_event_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -39,12 +94,24 @@
         "name": "goal_result",
         "property": {
           "properties": {
-            "query_id": {"type": "string"},
-            "participant_id": {"type": "string"},
-            "revision": {"type": "int64"},
-            "goal_tree_json": {"type": "string"},
-            "unsatisfied_goals_json": {"type": "string"},
-            "next_goal_json": {"type": "string"}
+            "query_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "int64"
+            },
+            "goal_tree_json": {
+              "type": "string"
+            },
+            "unsatisfied_goals_json": {
+              "type": "string"
+            },
+            "next_goal_json": {
+              "type": "string"
+            }
           }
         }
       },
@@ -52,12 +119,24 @@
         "name": "memory_result",
         "property": {
           "properties": {
-            "query_id": {"type": "string"},
-            "participant_id": {"type": "string"},
-            "mode": {"type": "string"},
-            "matches_json": {"type": "string"},
-            "answer": {"type": "string"},
-            "hindsight_status": {"type": "string"}
+            "query_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string"
+            },
+            "matches_json": {
+              "type": "string"
+            },
+            "answer": {
+              "type": "string"
+            },
+            "hindsight_status": {
+              "type": "string"
+            }
           }
         }
       },
@@ -65,12 +144,24 @@
         "name": "goal_status",
         "property": {
           "properties": {
-            "participant_id": {"type": "string"},
-            "revision": {"type": "int64"},
-            "update_id": {"type": "string"},
-            "observation_id": {"type": "string"},
-            "reason": {"type": "string"},
-            "goal_tree_json": {"type": "string"}
+            "participant_id": {
+              "type": "string"
+            },
+            "revision": {
+              "type": "int64"
+            },
+            "update_id": {
+              "type": "string"
+            },
+            "observation_id": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "goal_tree_json": {
+              "type": "string"
+            }
           }
         }
       },
@@ -78,12 +169,24 @@
         "name": "memory_status",
         "property": {
           "properties": {
-            "candidate_id": {"type": "string"},
-            "action": {"type": "string"},
-            "status": {"type": "string"},
-            "reason": {"type": "string"},
-            "memory_id": {"type": "string"},
-            "hindsight_sync_state": {"type": "string"}
+            "candidate_id": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "memory_id": {
+              "type": "string"
+            },
+            "hindsight_sync_state": {
+              "type": "string"
+            }
           }
         }
       },
@@ -91,10 +194,18 @@
         "name": "dialogue_state",
         "property": {
           "properties": {
-            "revision": {"type": "int64"},
-            "updated_at_ms": {"type": "int64"},
-            "state_json": {"type": "string"},
-            "history_json": {"type": "string"}
+            "revision": {
+              "type": "int64"
+            },
+            "updated_at_ms": {
+              "type": "int64"
+            },
+            "state_json": {
+              "type": "string"
+            },
+            "history_json": {
+              "type": "string"
+            }
           }
         }
       }
@@ -104,10 +215,18 @@
         "name": "goal_query",
         "property": {
           "properties": {
-            "query_id": {"type": "string"},
-            "participant_id": {"type": "string"},
-            "goal_id": {"type": "string"},
-            "limit": {"type": "int32"}
+            "query_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "goal_id": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "int32"
+            }
           }
         }
       },
@@ -115,11 +234,21 @@
         "name": "goal_tree_update",
         "property": {
           "properties": {
-            "participant_id": {"type": "string"},
-            "update_id": {"type": "string"},
-            "operation": {"type": "string"},
-            "tree_json": {"type": "string"},
-            "source_event_id": {"type": "string"}
+            "participant_id": {
+              "type": "string"
+            },
+            "update_id": {
+              "type": "string"
+            },
+            "operation": {
+              "type": "string"
+            },
+            "tree_json": {
+              "type": "string"
+            },
+            "source_event_id": {
+              "type": "string"
+            }
           }
         }
       },
@@ -127,14 +256,30 @@
         "name": "goal_observation",
         "property": {
           "properties": {
-            "participant_id": {"type": "string"},
-            "observation_id": {"type": "string"},
-            "goal_id": {"type": "string"},
-            "status": {"type": "string"},
-            "information": {"type": "string"},
-            "score": {"type": "string"},
-            "source_event_id": {"type": "string"},
-            "observed_at_ms": {"type": "int64"}
+            "participant_id": {
+              "type": "string"
+            },
+            "observation_id": {
+              "type": "string"
+            },
+            "goal_id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "information": {
+              "type": "string"
+            },
+            "score": {
+              "type": "string"
+            },
+            "source_event_id": {
+              "type": "string"
+            },
+            "observed_at_ms": {
+              "type": "int64"
+            }
           }
         }
       },
@@ -142,11 +287,21 @@
         "name": "memory_query",
         "property": {
           "properties": {
-            "query_id": {"type": "string"},
-            "participant_id": {"type": "string"},
-            "query": {"type": "string"},
-            "limit": {"type": "int32"},
-            "mode": {"type": "string"}
+            "query_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "int32"
+            },
+            "mode": {
+              "type": "string"
+            }
           }
         }
       },
@@ -154,18 +309,42 @@
         "name": "memory_candidate",
         "property": {
           "properties": {
-            "candidate_id": {"type": "string"},
-            "participant_id": {"type": "string"},
-            "subject": {"type": "string"},
-            "predicate": {"type": "string"},
-            "value_json": {"type": "string"},
-            "content": {"type": "string"},
-            "category": {"type": "string"},
-            "confidence": {"type": "float32"},
-            "utility_score": {"type": "float32"},
-            "source_event_id": {"type": "string"},
-            "observed_at_ms": {"type": "int64"},
-            "is_ephemeral": {"type": "bool"}
+            "candidate_id": {
+              "type": "string"
+            },
+            "participant_id": {
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "predicate": {
+              "type": "string"
+            },
+            "value_json": {
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "category": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "float32"
+            },
+            "utility_score": {
+              "type": "float32"
+            },
+            "source_event_id": {
+              "type": "string"
+            },
+            "observed_at_ms": {
+              "type": "int64"
+            },
+            "is_ephemeral": {
+              "type": "bool"
+            }
           }
         }
       },
@@ -173,12 +352,33 @@
         "name": "conversation_event",
         "property": {
           "properties": {
-            "event_id": {"type": "string"},
-            "event_type": {"type": "string"},
-            "timestamp_ms": {"type": "int64"},
-            "source": {"type": "string"},
-            "sequence": {"type": "int64"},
-            "data_json": {"type": "string"}
+            "event_id": {
+              "type": "string"
+            },
+            "event_type": {
+              "type": "string"
+            },
+            "timestamp_ms": {
+              "type": "int64"
+            },
+            "source": {
+              "type": "string"
+            },
+            "sequence": {
+              "type": "int64"
+            },
+            "data_json": {
+              "type": "string"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "related_event_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }

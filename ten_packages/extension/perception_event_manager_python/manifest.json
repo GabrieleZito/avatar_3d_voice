@@ -12,7 +12,7 @@
   "description": {
     "locales": {
       "en-US": {
-        "content": "Normalizes Unity perception, ASR, and prosody data into conversation events"
+          "content": "Normalizes, deduplicates, and correlates perception, ASR, and prosody events"
       }
     }
   },
@@ -35,29 +35,72 @@
   },
   "api": {
     "data_in": [
-      { "name": "unity_perception" },
-      { "name": "pcm_frame" },
-      { "name": "asr_result" },
-      { "name": "prosody_features" },
-      { "name": "asr_finalize_end" },
-      { "name": "connected" },
-      { "name": "connection_status_changed" },
-      { "name": "disconnected" },
-      { "name": "error" },
-      { "name": "metrics" },
-      { "name": "provide_features" }
+      {
+        "name": "unity_perception"
+      },
+      {
+        "name": "pcm_frame"
+      },
+      {
+        "name": "asr_result"
+      },
+      {
+        "name": "prosody_features"
+      },
+      {
+        "name": "asr_finalize_end"
+      },
+      {
+        "name": "connected"
+      },
+      {
+        "name": "connection_status_changed"
+      },
+      {
+        "name": "disconnected"
+      },
+      {
+        "name": "error"
+      },
+      {
+        "name": "metrics"
+      },
+      {
+        "name": "provide_features"
+      }
     ],
     "data_out": [
       {
         "name": "conversation_event",
         "property": {
           "properties": {
-            "event_id": { "type": "string" },
-            "event_type": { "type": "string" },
-            "timestamp_ms": { "type": "int64" },
-            "source": { "type": "string" },
-            "sequence": { "type": "int64" },
-            "data_json": { "type": "string" }
+            "event_id": {
+              "type": "string"
+            },
+            "event_type": {
+              "type": "string"
+            },
+            "timestamp_ms": {
+              "type": "int64"
+            },
+            "source": {
+              "type": "string"
+            },
+            "sequence": {
+              "type": "int64"
+            },
+            "data_json": {
+              "type": "string"
+            },
+            "correlation_id": {
+              "type": "string"
+            },
+            "related_event_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       }
@@ -65,7 +108,17 @@
     "cmd_in": [],
     "cmd_out": [],
     "audio_frame_in": [],
-    "audio_frame_out": []
+    "audio_frame_out": [],
+    "property": {
+      "properties": {
+        "correlation_window_ms": {
+          "type": "int32"
+        },
+        "dedup_ttl_ms": {
+          "type": "int32"
+        }
+      }
+    }
   },
   "scripts": {
     "test": "tests/bin/start"
