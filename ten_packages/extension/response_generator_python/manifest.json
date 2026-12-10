@@ -1,0 +1,93 @@
+{
+  "type": "extension",
+  "name": "response_generator_python",
+  "version": "0.11.77",
+  "display_name": {
+    "locales": {
+      "en-US": {
+        "content": "Response Generator"
+      }
+    }
+  },
+  "description": {
+    "locales": {
+      "en-US": {
+        "content": "Generates concise spoken-response text from policy decisions and retrieved context"
+      }
+    }
+  },
+  "dependencies": [
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77"
+    }
+  ],
+  "package": {
+    "include": [
+      "manifest.json",
+      "property.json",
+      "*.py",
+      "pyproject.toml",
+      "docs/**"
+    ]
+  },
+  "api": {
+    "property": {
+      "properties": {
+        "ollama_base_url": {"type": "string"},
+        "ollama_model": {"type": "string"},
+        "request_timeout_seconds": {"type": "float32"}
+      }
+    },
+    "data_in": [
+      {
+        "name": "dialogue_decision",
+        "property": {
+          "properties": {
+            "decision_id": {"type": "string"},
+            "state_revision": {"type": "int64"},
+            "action": {"type": "string"},
+            "should_speak": {"type": "bool"},
+            "reason": {"type": "string"},
+            "interaction_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "source_event_id": {"type": "string"},
+            "transcript": {"type": "string"},
+            "intent_json": {"type": "string"}
+          }
+        }
+      },
+      {
+        "name": "response_context",
+        "property": {
+          "properties": {
+            "source_event_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "context_json": {"type": "string"}
+          }
+        }
+      }
+    ],
+    "data_out": [
+      {
+        "name": "response_text",
+        "property": {
+          "properties": {
+            "response_id": {"type": "string"},
+            "source_event_id": {"type": "string"},
+            "interaction_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "action": {"type": "string"},
+            "language": {"type": "string"},
+            "text": {"type": "string"}
+          }
+        }
+      }
+    ],
+    "cmd_in": [],
+    "cmd_out": [],
+    "audio_frame_in": [],
+    "audio_frame_out": []
+  }
+}

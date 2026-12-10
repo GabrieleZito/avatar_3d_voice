@@ -381,6 +381,16 @@
             }
           }
         }
+      },
+      {
+        "name": "response_context",
+        "property": {
+          "properties": {
+            "source_event_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "context_json": {"type": "string"}
+          }
+        }
       }
     ],
     "cmd_in": [],

@@ -45,6 +45,11 @@
     },
     {
       "type": "extension",
+      "name": "response_generator_python",
+      "version": "0.11.77"
+    },
+    {
+      "type": "extension",
       "name": "memory_manager_python",
       "version": "0.11.77"
     },

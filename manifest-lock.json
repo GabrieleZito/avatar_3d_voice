@@ -113,6 +113,18 @@
     },
     {
       "type": "extension",
+      "name": "response_generator_python",
+      "version": "0.11.77",
+      "hash": "2e204ebed74401ed13e1fbe9b59e51e441cc74903d65d0d55f53dc19f1506e5e",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ]
+    },
+    {
+      "type": "extension",
       "name": "memory_manager_python",
       "version": "0.11.77",
       "hash": "bd56687e4added8c8cfcb172681546e403d0b7a4104936c6a4a043bc809ec6e0",

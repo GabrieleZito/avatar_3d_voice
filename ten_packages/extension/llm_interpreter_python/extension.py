@@ -31,6 +31,7 @@ GOAL_OBSERVATION_OUTPUT = "goal_observation"
 MEMORY_QUERY_OUTPUT = "memory_query"
 MEMORY_CANDIDATE_OUTPUT = "memory_candidate"
 EVENT_OUTPUT = "conversation_event"
+RESPONSE_CONTEXT_OUTPUT = "response_context"
 GOAL_STATUSES = {"completed", "uncompleted"}
 GOAL_SCORES = {"", "high", "medium", "low"}
 CONTEXT_HISTORY_LIMIT = 8
@@ -388,6 +389,9 @@ class LLMInterpreterExtension(AsyncExtension):
                 normalized = self._normalize_interpretation(result)
                 await self._integrate_state(ten_env, turn, normalized, goal_tree)
                 await self._publish_interpretation(ten_env, turn, normalized)
+                await self._publish_response_context(
+                    ten_env, turn, normalized, goal_result, memory_result, goal_tree
+                )
                 ten_env.log(
                     LogLevel.INFO,
                     f"Interpreted turn event={turn['event']['event_id']} "
@@ -654,6 +658,56 @@ class LLMInterpreterExtension(AsyncExtension):
             ),
         }
         await self._send_data(ten_env, EVENT_OUTPUT, event)
+
+    async def _publish_response_context(
+        self,
+        ten_env: AsyncTenEnv,
+        turn: dict[str, Any],
+        interpretation: dict[str, Any],
+        goal_result: dict[str, Any],
+        memory_result: dict[str, Any],
+        goal_tree: dict[str, Any],
+    ) -> None:
+        # Send answer context only for an explicitly addressed question or request.
+        speech_type = interpretation.get("speech_act", {}).get("type")
+        addressee = interpretation.get("addressee")
+        if speech_type not in {"question", "request"}:
+            return
+        if not isinstance(addressee, str) or addressee.strip().lower() not in {
+            "avatar", "assistant", "agent", "the avatar", "the assistant"
+        }:
+            return
+
+        context = {
+            "participant_id": turn["participant_id"],
+            "transcript": turn["transcript"],
+            "language": turn["event"].get("language", ""),
+            "speech_act": interpretation.get("speech_act", {}),
+            "intent": interpretation.get("intent", {}),
+            "entities": interpretation.get("entities", {}),
+            "ambiguities": interpretation.get("ambiguities", []),
+            "conversation": interpretation.get("conversation", {}),
+            "recent_turns": turn.get("history", []),
+            "goal_tree": goal_tree,
+            "next_goal": self._parse_json_field(
+                goal_result.get("next_goal_json"), None
+            ),
+            "unsatisfied_goals": self._parse_json_field(
+                goal_result.get("unsatisfied_goals_json"), []
+            ),
+            "memories": self._parse_json_field(
+                memory_result.get("matches_json"), []
+            ),
+        }
+        await self._send_data(
+            ten_env,
+            RESPONSE_CONTEXT_OUTPUT,
+            {
+                "source_event_id": turn["event"]["event_id"],
+                "participant_id": turn["participant_id"],
+                "context_json": self._dump(context),
+            },
+        )
 
     async def _send_data(
         self, ten_env: AsyncTenEnv, output_name: str, payload: dict[str, Any]

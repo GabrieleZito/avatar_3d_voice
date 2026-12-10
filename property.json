@@ -143,6 +143,27 @@
                 "source_label": "dialogue_policy",
                 "max_payload_chars": 4000
               }
+            },
+            {
+              "type": "extension",
+              "name": "response_generator",
+              "addon": "response_generator_python",
+              "extension_group": "default",
+              "property": {
+                "ollama_base_url": "${env:OLLAMA_BASE_URL|http://127.0.0.1:11434}",
+                "ollama_model": "${env:OLLAMA_MODEL|llama3.1}",
+                "request_timeout_seconds": 45.0
+              }
+            },
+            {
+              "type": "extension",
+              "name": "response_debug_logger",
+              "addon": "debug_logger_python",
+              "extension_group": "default",
+              "property": {
+                "source_label": "response_generator",
+                "max_payload_chars": 4000
+              }
             }
           ],
           "connections": [
@@ -305,6 +326,22 @@
                   "dest": [
                     {
                       "extension": "dialogue_policy_debug_logger"
+                    },
+                    {
+                      "extension": "response_generator"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "response_generator",
+              "data": [
+                {
+                  "name": "response_text",
+                  "dest": [
+                    {
+                      "extension": "response_debug_logger"
                     }
                   ]
                 }
@@ -360,6 +397,14 @@
                   "dest": [
                     {
                       "extension": "dialogue_manager"
+                    }
+                  ]
+                },
+                {
+                  "name": "response_context",
+                  "dest": [
+                    {
+                      "extension": "response_generator"
                     }
                   ]
                 },

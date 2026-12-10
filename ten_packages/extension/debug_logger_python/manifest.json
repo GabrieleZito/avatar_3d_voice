@@ -166,6 +166,20 @@
         }
       },
       {
+        "name": "response_text",
+        "property": {
+          "properties": {
+            "response_id": {"type": "string"},
+            "source_event_id": {"type": "string"},
+            "interaction_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "action": {"type": "string"},
+            "language": {"type": "string"},
+            "text": {"type": "string"}
+          }
+        }
+      },
+      {
         "name": "memory_status",
         "property": {
           "properties": {

@@ -108,7 +108,9 @@ La domanda deve inoltre essere interpretata dall'LLM come rivolta all'avatar (`a
 
 ## LLM Interpreter e State Integration
 
-`llm_interpreter_python` aggrega i segmenti finali ASR, recupera il goal tree da `goal_manager_python` e le memorie pertinenti da `memory_manager_python`, poi invia il turno a Ollama (`POST /api/chat`, risposta JSON). La risposta strutturata contiene speech act, intent, entità, goal tree patch in formato MIRA, goal observations e memory candidates. Il modulo valida l'output, invia gli aggiornamenti ai rispettivi manager e pubblica un evento `llm_interpretation` nel Dialogue Manager.
+`llm_interpreter_python` aggrega i segmenti finali ASR, recupera il goal tree da `goal_manager_python` e le memorie pertinenti da `memory_manager_python`, poi invia il turno a Ollama (`POST /api/chat`, risposta JSON). La risposta strutturata contiene speech act, intent, entità, goal tree patch in formato MIRA, goal observations e memory candidates. Il modulo valida l'output, invia gli aggiornamenti ai rispettivi manager e pubblica un evento `llm_interpretation` nel Dialogue Manager. Per domande e richieste esplicitamente rivolte all'avatar invia anche `response_context` con goal, memorie e cronologia pertinenti.
+
+`response_generator_python` abbina `response_context` e `dialogue_decision` per `source_event_id`. Se la policy approva un'azione che richiede di parlare, chiede a Ollama una risposta concisa e la pubblica come `response_text`, visibile nel logger. Usa le proprietà `OLLAMA_BASE_URL` e `OLLAMA_MODEL` condivise con l'interprete. Questo passaggio produce solo testo: nel grafo attuale non è ancora collegato un TTS né l'output audio per Unity.
 
 Per abilitarlo, avvia Ollama e assicurati che il modello configurato sia già disponibile in Ollama. Le proprietà predefinite sono `OLLAMA_BASE_URL=http://127.0.0.1:11434` e `OLLAMA_MODEL=llama3.1`; puoi cambiarle nell'ambiente dell'app. L'API di chat usa il campo `format: "json"` ([documentazione Ollama](https://docs.ollama.com/api/chat)). Se Ollama non è raggiungibile, il modulo registra l'errore e non invia interpretazioni, goal observations o memory candidates; la trascrizione e gli aggiornamenti percettivi continuano a raggiungere il Dialogue Manager.
 
@@ -151,6 +153,7 @@ Estensioni installate:
 - `perception_event_manager_python` - normalizza gli eventi percettivi
 - `dialogue_manager_python` - mantiene stato e cronologia conversazionale
 - `dialogue_policy_python` - decide in modo conservativo se rispondere, attendere o continuare ad ascoltare
+- `response_generator_python` - genera testo per le decisioni approvate dalla policy
 - `memory_manager_python` - conserva e recupera memorie strutturate e semantiche
 - `goal_manager_python` - mantiene obiettivi gerarchici e informazioni raccolte
 - `llm_interpreter_python` - interpreta i turni con Ollama e integra goal, memoria e Dialogue State
