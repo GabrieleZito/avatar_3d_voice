@@ -94,7 +94,17 @@ Il WebSocket fornisce frame audio `pcm_frame` e messaggi dati `unity_perception`
 
 `perception_event_manager_python` raccoglie i JSON Unity (`head_pose`, `lrasd`, `engagement`), le trascrizioni Deepgram e le feature di prosodia. Li normalizza in messaggi `conversation_event`, elimina retry identici per 10 secondi e associa gli eventi correlati in una finestra di 250 ms con `correlation_id` e `related_event_ids`. I timestamp Unity sono correlati all'audio solo se il mittente fornisce un ID condiviso o `audio_timestamp_ms`.
 
-`dialogue_manager_python` riceve gli eventi percettivi e l'evento `llm_interpretation`, conserva gli ultimi 100 e pubblica `dialogue_state` con partecipanti, speaker, segnali percettivi, trascrizione, intent, topic, destinatario probabile, disponibilità del turno e interazioni in sospeso. Lo stato dialogico si azzera quando l'estensione si riavvia; il manager conserva il contesto, ma non decide se l'avatar debba parlare.
+`dialogue_manager_python` riceve gli eventi percettivi e l'evento `llm_interpretation`, conserva gli ultimi 100 e pubblica `dialogue_state` con partecipanti, speaker, segnali percettivi, trascrizione, intent, topic, destinatario probabile, disponibilità del turno e interazioni in sospeso. Lo stato dialogico si azzera quando l'estensione si riavvia.
+
+`dialogue_policy_python` consuma questi snapshot e pubblica `dialogue_decision`. La prima versione è intenzionalmente prudente: considera le domande e le richieste pendenti, richiede sia un destinatario esplicitamente riconosciuto come avatar sia `turn_available: true`, e sceglie `answer_question`, `handle_request`, `ask_clarification`, `wait` o `listen`. Le decisioni sono stampate nel terminale tramite `dialogue_policy_debug_logger`. La policy seleziona l'azione ma non genera ancora la risposta, non avvia il TTS e non chiude l'interazione.
+
+La disponibilità del turno deve arrivare come evento Unity; se manca, la policy emette `wait` con motivo `turn_availability_unknown`. Per esempio:
+
+```json
+{"v":1,"type":"turn_availability","timestamp_ms":2345,"sequence":9,"payload":{"turn_available":true}}
+```
+
+La domanda deve inoltre essere interpretata dall'LLM come rivolta all'avatar (`addressee: "avatar"`). Se il destinatario è incerto o è un altro partecipante, la policy seleziona `listen`.
 
 ## LLM Interpreter e State Integration
 
@@ -140,6 +150,7 @@ Estensioni installate:
 - `deepgram_asr_python` - trascrive l'audio
 - `perception_event_manager_python` - normalizza gli eventi percettivi
 - `dialogue_manager_python` - mantiene stato e cronologia conversazionale
+- `dialogue_policy_python` - decide in modo conservativo se rispondere, attendere o continuare ad ascoltare
 - `memory_manager_python` - conserva e recupera memorie strutturate e semantiche
 - `goal_manager_python` - mantiene obiettivi gerarchici e informazioni raccolte
 - `llm_interpreter_python` - interpreta i turni con Ollama e integra goal, memoria e Dialogue State

@@ -76,6 +76,8 @@ about other people as if they were the user. Each candidate has subject, predica
 value), content, category, confidence, and utility_score, both numeric from 0 to 1. Return an
 empty array if nothing merits long-term memory.
 
+Set addressee to "avatar" only when the speaker is clearly addressing the avatar;
+use a participant name when the utterance targets another person, and null when uncertain.
 Use the retrieved memory and active goal tree as context. Do not return prose outside JSON."""
 
 

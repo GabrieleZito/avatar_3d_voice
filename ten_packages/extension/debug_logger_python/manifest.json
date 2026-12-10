@@ -149,6 +149,23 @@
         }
       },
       {
+        "name": "dialogue_decision",
+        "property": {
+          "properties": {
+            "decision_id": {"type": "string"},
+            "state_revision": {"type": "int64"},
+            "action": {"type": "string"},
+            "should_speak": {"type": "bool"},
+            "reason": {"type": "string"},
+            "interaction_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "source_event_id": {"type": "string"},
+            "transcript": {"type": "string"},
+            "intent_json": {"type": "string"}
+          }
+        }
+      },
+      {
         "name": "memory_status",
         "property": {
           "properties": {

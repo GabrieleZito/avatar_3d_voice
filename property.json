@@ -83,6 +83,13 @@
             },
             {
               "type": "extension",
+              "name": "dialogue_policy",
+              "addon": "dialogue_policy_python",
+              "extension_group": "default",
+              "property": {}
+            },
+            {
+              "type": "extension",
               "name": "memory_manager",
               "addon": "memory_manager_python",
               "extension_group": "default",
@@ -124,6 +131,16 @@
               "extension_group": "default",
               "property": {
                 "source_label": "prosody_analyzer",
+                "max_payload_chars": 4000
+              }
+            },
+            {
+              "type": "extension",
+              "name": "dialogue_policy_debug_logger",
+              "addon": "debug_logger_python",
+              "extension_group": "default",
+              "property": {
+                "source_label": "dialogue_policy",
                 "max_payload_chars": 4000
               }
             }
@@ -272,6 +289,22 @@
                   "dest": [
                     {
                       "extension": "llm_interpreter"
+                    },
+                    {
+                      "extension": "dialogue_policy"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "extension": "dialogue_policy",
+              "data": [
+                {
+                  "name": "dialogue_decision",
+                  "dest": [
+                    {
+                      "extension": "dialogue_policy_debug_logger"
                     }
                   ]
                 }

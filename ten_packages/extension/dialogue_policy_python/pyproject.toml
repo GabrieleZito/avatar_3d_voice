@@ -1,0 +1,9 @@
+[project]
+name = "dialogue-policy-python"
+description = "TEN extension for conservative dialogue action selection"
+version = "0.11.77"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest"]

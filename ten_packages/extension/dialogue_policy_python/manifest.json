@@ -1,0 +1,73 @@
+{
+  "type": "extension",
+  "name": "dialogue_policy_python",
+  "version": "0.11.77",
+  "display_name": {
+    "locales": {
+      "en-US": {
+        "content": "Dialogue Policy"
+      }
+    }
+  },
+  "description": {
+    "locales": {
+      "en-US": {
+        "content": "Selects whether to respond, wait, or listen based on the dialogue state"
+      }
+    }
+  },
+  "dependencies": [
+    {
+      "type": "system",
+      "name": "ten_runtime_python",
+      "version": "0.11.77"
+    }
+  ],
+  "package": {
+    "include": [
+      "manifest.json",
+      "property.json",
+      "*.py",
+      "pyproject.toml",
+      "docs/**"
+    ]
+  },
+  "api": {
+    "data_in": [
+      {
+        "name": "dialogue_state",
+        "property": {
+          "properties": {
+            "revision": {"type": "int64"},
+            "updated_at_ms": {"type": "int64"},
+            "state_json": {"type": "string"},
+            "history_json": {"type": "string"}
+          }
+        }
+      }
+    ],
+    "data_out": [
+      {
+        "name": "dialogue_decision",
+        "property": {
+          "properties": {
+            "decision_id": {"type": "string"},
+            "state_revision": {"type": "int64"},
+            "action": {"type": "string"},
+            "should_speak": {"type": "bool"},
+            "reason": {"type": "string"},
+            "interaction_id": {"type": "string"},
+            "participant_id": {"type": "string"},
+            "source_event_id": {"type": "string"},
+            "transcript": {"type": "string"},
+            "intent_json": {"type": "string"}
+          }
+        }
+      }
+    ],
+    "cmd_in": [],
+    "cmd_out": [],
+    "audio_frame_in": [],
+    "audio_frame_out": []
+  }
+}

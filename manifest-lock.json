@@ -101,6 +101,18 @@
     },
     {
       "type": "extension",
+      "name": "dialogue_policy_python",
+      "version": "0.11.77",
+      "hash": "d6ebc7b2d6a83457ef5db10e04648459fb7148f3dd3082c6015a755612a5f281",
+      "dependencies": [
+        {
+          "type": "system",
+          "name": "ten_runtime_python"
+        }
+      ]
+    },
+    {
+      "type": "extension",
       "name": "memory_manager_python",
       "version": "0.11.77",
       "hash": "bd56687e4added8c8cfcb172681546e403d0b7a4104936c6a4a043bc809ec6e0",

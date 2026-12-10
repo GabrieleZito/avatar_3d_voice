@@ -445,6 +445,12 @@ La scelta dipende dal Dialogue State, dalla cronologia, dagli obiettivi attivi e
 
 Per esempio potrebbe esserci un momento di pausa, viene segnalato che la conversazione potrebbe non continuare, allora l'avatar prende parola per chiarire o terminare le "pending_interactions" presenti nello Stato
 
+### 11.3 Prima implementazione nel progetto
+
+L'estensione `dialogue_policy_python` implementa una prima policy deterministica collegata agli snapshot del Dialogue Manager. Considera le domande e richieste ancora pendenti e autorizza un'azione che parla solo quando l'interpretazione indica esplicitamente l'avatar come destinatario e il turno risulta disponibile. In caso di ambiguità seleziona una richiesta di chiarimento; senza indirizzamento esplicito continua ad ascoltare; con disponibilità del turno falsa o sconosciuta attende.
+
+La policy pubblica `dialogue_decision` con l'azione, la motivazione e i riferimenti all'interazione. Questa prima versione non genera il testo, non avvia il TTS, non interrompe la riproduzione e non risolve l'interazione: queste responsabilità spettano ai successivi moduli di risposta e output.
+
 ## 12. Risposta
 
 Una volta selezionata l'azione da eseguire, va generata la risposta.
