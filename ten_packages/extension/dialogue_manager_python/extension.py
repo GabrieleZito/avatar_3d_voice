@@ -38,6 +38,7 @@ class DialogueManagerExtension(AsyncExtension):
         ten_env.log(LogLevel.INFO, "Dialogue manager initialized")
 
     async def on_start(self, ten_env: AsyncTenEnv) -> None:
+        # A graph restart starts a fresh dialogue session; this manager is not the long-term memory.
         self._history.clear()
         self._revision = 0
         self._reset_state()
@@ -53,6 +54,7 @@ class DialogueManagerExtension(AsyncExtension):
         await ten_env.return_result(CmdResult.create(StatusCode.OK, cmd))
 
     async def on_data(self, ten_env: AsyncTenEnv, data: Data) -> None:
+        # This port is the boundary between event normalization and dialogue state.
         if data.get_name() != "conversation_event":
             ten_env.log(
                 LogLevel.WARN,
@@ -84,6 +86,7 @@ class DialogueManagerExtension(AsyncExtension):
         self._state["updated_at_ms"] = time.monotonic_ns() // 1_000_000
 
         # Publish a snapshot so downstream nodes do not need to reconstruct state.
+        # JSON strings keep the nested state compatible with TEN's flat property schema.
         state_payload = {
             "revision": self._revision,
             "updated_at_ms": self._state["updated_at_ms"],
@@ -152,6 +155,7 @@ class DialogueManagerExtension(AsyncExtension):
 
     def _apply_event(self, event: dict[str, Any], event_data: Any) -> None:
         # Keep the raw latest event as well as fields consumed by dialogue logic.
+        # `latest_events` preserves signals that do not yet have dedicated state fields.
         event_type = event["event_type"]
         source = event["source"]
         timestamp_ms = event["timestamp_ms"]
@@ -200,6 +204,7 @@ class DialogueManagerExtension(AsyncExtension):
 
         elif event_type == "llm_interpretation":
             # Integrate semantic interpretation without deciding whether to speak.
+            # The policy can later combine this with turn availability and perception evidence.
             self._state["last_interpretation"] = dict(event_data)
             interpreted_participant = self._participant_id(event_data)
             if interpreted_participant:
@@ -377,7 +382,7 @@ class DialogueManagerExtension(AsyncExtension):
                     old_participant["is_speaking"] = False
 
     def _upsert_pending_interaction(self, interaction: dict[str, Any]) -> None:
-        # Keep interactions keyed by ID so an update changes the existing item.
+        # Keep interactions keyed by source event ID so retries update instead of duplicate them.
         interaction_id = interaction.get("interaction_id")
         if not isinstance(interaction_id, str) or not interaction_id:
             return

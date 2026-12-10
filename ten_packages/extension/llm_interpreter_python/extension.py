@@ -155,6 +155,7 @@ class LLMInterpreterExtension(AsyncExtension):
         await ten_env.return_result(CmdResult.create(StatusCode.OK, cmd))
 
     async def on_data(self, ten_env: AsyncTenEnv, data: Data) -> None:
+        # Manager replies are routed by query ID; state snapshots update the next prompt context.
         raw_json, error = data.get_property_to_json(None)
         if error is not None:
             ten_env.log(
@@ -268,6 +269,7 @@ class LLMInterpreterExtension(AsyncExtension):
         memory_query_id = f"memory:{event_id}"
         history = list(self._history[participant_id])
         history.append({"role": "user", "content": transcript})
+        # Store only user turns here; this module interprets input but does not generate spoken replies.
         self._history[participant_id].append({"role": "user", "content": transcript})
         turn = {
             "participant_id": participant_id,
@@ -281,6 +283,7 @@ class LLMInterpreterExtension(AsyncExtension):
             "started_at_ms": self._now_ms(),
         }
         self._pending_turns[event_id] = turn
+        # Query IDs map each asynchronous reply to both its turn and expected manager.
         self._query_to_turn[goal_query_id] = (event_id, "goals")
         self._query_to_turn[memory_query_id] = (event_id, "memories")
         self._context_tasks[event_id] = asyncio.create_task(
@@ -312,6 +315,7 @@ class LLMInterpreterExtension(AsyncExtension):
     ) -> None:
         try:
             await asyncio.sleep(self._context_timeout)
+            # Continue with whichever context arrived; a slow manager must not block a turn forever.
             turn = self._pending_turns.pop(event_id, None)
             if turn is not None:
                 self._forget_query_ids(turn)
@@ -340,6 +344,7 @@ class LLMInterpreterExtension(AsyncExtension):
             return
         turn[kind] = result
         if turn["goals"] is not None and turn["memories"] is not None:
+            # Interpret as soon as both replies arrive and cancel the fallback timer.
             self._pending_turns.pop(event_id, None)
             task = self._context_tasks.pop(event_id, None)
             if task is not None and task is not asyncio.current_task():
@@ -376,6 +381,7 @@ class LLMInterpreterExtension(AsyncExtension):
                     "transcript": turn["transcript"],
                     "language": turn["event"].get("language", ""),
                 }
+                # The synchronous HTTP client runs off-loop so TEN can keep receiving events.
                 result = await asyncio.to_thread(self._call_ollama, prompt_context)
                 normalized = self._normalize_interpretation(result)
                 await self._integrate_state(ten_env, turn, normalized, goal_tree)
@@ -532,6 +538,7 @@ class LLMInterpreterExtension(AsyncExtension):
         patch = interpretation["goal_tree_patch"]
         valid_goal_ids = self._tree_ids(current_tree) | self._tree_ids(patch)
         if patch["goals"]:
+            # Persist the new branch before observations refer to its goal IDs.
             update = {
                 "participant_id": participant_id,
                 "update_id": f"{source_event_id}:goals",

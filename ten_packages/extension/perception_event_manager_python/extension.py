@@ -88,6 +88,7 @@ class PerceptionEventManagerExtension(AsyncExtension):
             payload = json.loads(raw_json) if raw_json else {}
             if not isinstance(payload, dict):
                 raise ValueError("input data must be a JSON object")
+            # Normalize before buffering so all downstream consumers share one envelope contract.
             event = self._normalize_event(input_name, payload)
             duplicate_key = self._dedup_key(input_name, payload)
         except (TypeError, ValueError, json.JSONDecodeError) as error:
@@ -119,6 +120,7 @@ class PerceptionEventManagerExtension(AsyncExtension):
     def _normalize_event(
         self, input_name: str, payload: dict[str, Any]
     ) -> dict[str, Any]:
+        # Preserve source clocks when available; use receive time only as a fallback.
         self._sequence += 1
         timestamp_ms = time.monotonic_ns() // 1_000_000
         sequence = self._sequence
@@ -355,6 +357,7 @@ class PerceptionEventManagerExtension(AsyncExtension):
                 return False
         if left["explicit_ids"] & right["explicit_ids"]:
             return True
+        # Without a shared ID, require overlapping windows on the same audio clock.
         if left["time_domain"] != "audio" or right["time_domain"] != "audio":
             return False
         if left["start_ms"] is None or right["start_ms"] is None:
@@ -386,6 +389,7 @@ class PerceptionEventManagerExtension(AsyncExtension):
             groups.setdefault(item["correlation_id"], []).append(item)
 
         # Attach cross-event IDs, then reorder the full batch within each source clock.
+        # Even singleton groups are sent; lack of a match never drops an input event.
         for group in groups.values():
             event_ids = [item["event"]["event_id"] for item in group]
             correlation_id = group[0]["correlation_id"]

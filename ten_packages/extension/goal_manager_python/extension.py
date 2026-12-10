@@ -16,7 +16,6 @@ from ten_runtime import (
     StatusCode,
 )
 
-
 TREE_UPDATE_INPUT = "goal_tree_update"
 OBSERVATION_INPUT = "goal_observation"
 QUERY_INPUT = "goal_query"
@@ -25,7 +24,6 @@ RESULT_OUTPUT = "goal_result"
 GOAL_STATES = {"uncompleted", "completed"}
 GOAL_SCORES = {"", "high", "medium", "low"}
 GOAL_LINKS = {"AND", "OR"}
-
 
 class GoalManagerExtension(AsyncExtension):
     """Adapt MIRA's goal-tree state model to persistent TEN data ports."""
@@ -64,6 +62,7 @@ class GoalManagerExtension(AsyncExtension):
         await ten_env.return_result(CmdResult.create(StatusCode.OK, cmd))
 
     async def on_data(self, ten_env: AsyncTenEnv, data: Data) -> None:
+        # Each input operation has a distinct output port, but all tree edits share the same store.
         raw_json, error = data.get_property_to_json(None)
         if error is not None:
             ten_env.log(
@@ -154,6 +153,7 @@ class GoalManagerExtension(AsyncExtension):
         assert self._db is not None
         now_ms = self._now_ms()
         try:
+            # Serialize the idempotency check and mutation so retries cannot apply twice.
             self._db.execute("BEGIN IMMEDIATE")
             existing_update = self._db.execute(
                 "SELECT revision FROM mira_goal_tree_updates "
@@ -162,6 +162,7 @@ class GoalManagerExtension(AsyncExtension):
             ).fetchone()
             current = self._load_tree(participant_id)
             if existing_update is not None:
+                # Return the current tree for a retry instead of replaying the old mutation.
                 self._db.commit()
                 return self._tree_status(
                     participant_id,
@@ -172,6 +173,7 @@ class GoalManagerExtension(AsyncExtension):
                 )
 
             if expected_revision is not None and expected_revision != current["revision"]:
+                # Reject stale LLM patches rather than silently overwriting newer progress.
                 raise ValueError(
                     f"stale tree revision: expected {expected_revision}, current {current['revision']}"
                 )
@@ -237,6 +239,7 @@ class GoalManagerExtension(AsyncExtension):
 
         assert self._db is not None
         try:
+            # Observation deduplication and status recalculation must commit together.
             self._db.execute("BEGIN IMMEDIATE")
             prior = self._db.execute(
                 "SELECT goal_id FROM mira_goal_observations "
@@ -245,6 +248,7 @@ class GoalManagerExtension(AsyncExtension):
             ).fetchone()
             current = self._load_tree(participant_id)
             if prior is not None:
+                # Repeated observation IDs are idempotent and do not increment revision.
                 self._db.commit()
                 if prior["goal_id"] != goal_id:
                     raise ValueError("observation_id was already used for another goal")
@@ -345,6 +349,7 @@ class GoalManagerExtension(AsyncExtension):
         )
 
     def _parse_tree(self, raw_tree: Any) -> dict[str, Any]:
+        # Parse into the MIRA public shape, then validate every node before persistence.
         if not isinstance(raw_tree, str):
             raise ValueError("tree_json must be a JSON-encoded MIRA goal tree")
         try:
@@ -384,7 +389,7 @@ class GoalManagerExtension(AsyncExtension):
             raise ValueError("goal_link must be 'AND' or 'OR'")
         if not isinstance(children, list):
             raise ValueError("children must be a list")
-        # Keep MIRA's public fields intact and normalize every dynamically added branch.
+        # Whitelist MIRA fields so arbitrary model output cannot enter the stored tree.
         normalized = {
             "goal_id": goal_id,
             "goal_type": goal_type,
@@ -405,7 +410,7 @@ class GoalManagerExtension(AsyncExtension):
     def _merge_trees(
         self, existing_tree: dict[str, Any], incoming_tree: dict[str, Any]
     ) -> dict[str, Any]:
-        # Match MIRA nodes by ID; new generated children are added without resetting progress.
+        # Stable goal IDs let new branches merge without resetting gathered information or status.
         merged = copy.deepcopy(existing_tree)
 
         def merge_list(existing: list[dict[str, Any]], incoming: list[dict[str, Any]]) -> None:
@@ -460,6 +465,7 @@ class GoalManagerExtension(AsyncExtension):
 
     def _apply_goal_status(self, goal: dict[str, Any], *, is_root: bool = False) -> str:
         # Preserve MIRA's completed/uncompleted leaf state and derive composite states.
+        # AND children must all finish; OR children need one completed alternative.
         children = goal.get("children", [])
         if not children:
             return goal["status"]
@@ -492,6 +498,7 @@ class GoalManagerExtension(AsyncExtension):
 
     def _actionable_goals(self, tree: dict[str, Any]) -> list[dict[str, Any]]:
         # Return unresolved frontier goals, following MIRA's Goal Tree Analyzer pattern.
+        # A composite goal is expanded until the first unresolved leaves that need information.
         actionable: list[dict[str, Any]] = []
 
         def visit(goal: dict[str, Any]) -> None:

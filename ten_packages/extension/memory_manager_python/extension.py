@@ -115,6 +115,7 @@ class MemoryManagerExtension(AsyncExtension):
         await ten_env.return_result(CmdResult.create(StatusCode.OK, cmd))
 
     async def on_data(self, ten_env: AsyncTenEnv, data: Data) -> None:
+        # One lock protects the shared SQLite connection and keeps each request's SQL sequence atomic.
         raw_json, error = data.get_property_to_json(None)
         if error is not None:
             ten_env.log(
@@ -365,6 +366,7 @@ class MemoryManagerExtension(AsyncExtension):
             )
 
             if same_fact is not None:
+                # Repeated evidence strengthens an existing fact instead of creating another row.
                 memory_id = same_fact["memory_id"]
                 self._add_evidence(
                     candidate_id,
@@ -433,6 +435,7 @@ class MemoryManagerExtension(AsyncExtension):
             ]
             status = "conflicted" if remaining_conflicts else "active"
 
+            # Keep contradictory values side by side so later retrieval can expose uncertainty.
             self._db.execute(
                 """
                 INSERT INTO memories (
@@ -475,6 +478,7 @@ class MemoryManagerExtension(AsyncExtension):
             )
 
             if replace_row is not None:
+                # Explicit corrections supersede the old fact and reuse its Hindsight document key.
                 self._db.execute(
                     """
                     UPDATE memories
@@ -516,6 +520,7 @@ class MemoryManagerExtension(AsyncExtension):
             self._db.rollback()
             raise
 
+        # Commit the relational fact first; network failure must not undo local memory.
         sync_state = await self._sync_memory(memory_id)
         return {
             "action": "retain",
@@ -617,6 +622,7 @@ class MemoryManagerExtension(AsyncExtension):
         )
 
     async def _sync_memory(self, memory_id: str) -> str:
+        # Hindsight is a semantic index of SQLite facts, not the authoritative store.
         assert self._db is not None
         row = self._db.execute(
             "SELECT * FROM memories WHERE memory_id = ?", (memory_id,)
@@ -686,6 +692,7 @@ class MemoryManagerExtension(AsyncExtension):
     def _set_memory_sync_state(
         self, memory_id: str, state: str, error: str | None
     ) -> None:
+        # Keep a readable sync state plus the legacy boolean used by older databases.
         assert self._db is not None
         self._db.execute(
             """
@@ -699,6 +706,7 @@ class MemoryManagerExtension(AsyncExtension):
         self._db.commit()
 
     async def _forget_memory(self, request: dict[str, Any]) -> dict[str, Any]:
+        # Scope deletion by participant so a guessed memory ID cannot cross user boundaries.
         participant_id = self._required_string(request, "participant_id")
         memory_id = self._required_string(request, "memory_id")
         assert self._db is not None
@@ -721,6 +729,7 @@ class MemoryManagerExtension(AsyncExtension):
         tombstone_id = f"forget_{self._safe_id(participant_id + ':' + memory_id)}"
         now_ms = self._now_ms()
         self._db.execute("BEGIN IMMEDIATE")
+        # Remove private content locally first; retain only the opaque remote document pointer.
         self._db.execute(
             "DELETE FROM memory_evidence WHERE memory_id = ?", (memory_id,)
         )
@@ -869,6 +878,7 @@ class MemoryManagerExtension(AsyncExtension):
             and not self._has_pending_deletions(participant_id)
             and not self._has_pending_hindsight_sync(participant_id)
         ):
+            # Combine lexical relational hits with semantic retrieval only when both indexes are current.
             try:
                 bank_id = self._bank_id(participant_id)
                 await self._ensure_bank(bank_id)
@@ -915,6 +925,7 @@ class MemoryManagerExtension(AsyncExtension):
                 hindsight_status = "skipped_pending_sync"
 
         if hindsight_matches:
+            # Reserve slots for both retrieval paths; relational provenance remains the baseline.
             relational_slots = (limit + 1) // 2
             semantic_slots = limit - relational_slots
             matches = relational_matches[:relational_slots]
@@ -946,6 +957,7 @@ class MemoryManagerExtension(AsyncExtension):
                 continue
             try:
                 async with self._lock:
+                    # Process small batches so retries do not monopolize new user requests.
                     tombstones = self._db.execute(
                         "SELECT tombstone_id FROM memory_tombstones "
                         "WHERE sync_state = 'pending' ORDER BY created_at_ms LIMIT 3"
