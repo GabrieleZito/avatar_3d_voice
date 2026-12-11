@@ -55,6 +55,30 @@ Invia un messaggio per ogni chunk audio; `sequence` può aumentare a ogni chunk 
 
 La repository Unity cattura il microfono, converte l'audio in mono a 16 kHz e usa campioni `float`; prima dell'invio vanno convertiti in PCM16 little-endian. Codificali in Base64 se li inserisci in JSON, oppure invia direttamente i byte se usi un frame binario. Inviare ogni porzione una sola volta: `AudioCapture` espone anche un buffer mobile di un secondo, che non va reinviato a ogni frame di Unity.
 
+### Provare con un file WAV senza Unity
+
+1. Configura `DEEPGRAM_API_KEY` nel file `.env` come descritto sopra e avvia l'app:
+
+   ```bash
+   tman run start
+   ```
+
+2. Il file deve essere PCM16, mono e a 16 kHz. Se ha un formato diverso, converti una copia con FFmpeg:
+
+   ```bash
+   ffmpeg -i input.wav -ac 1 -ar 16000 -c:a pcm_s16le audio_test.wav
+   ```
+
+3. Da un secondo terminale, nella cartella principale del progetto, invia il file:
+
+   ```bash
+   python3 scripts/send_wav.py audio_test.wav
+   ```
+
+   Lo script invia frame WebSocket binari da 20 ms a `ws://127.0.0.1:8765` e aggiunge mezzo secondo di silenzio per favorire la chiusura dell'ultimo segmento ASR. Il server accetta un client alla volta: disconnetti Unity o il client WebSocket di VS Code prima di avviare lo script. Se il client gira su un altro computer, passa con `--url` l'indirizzo del server raggiungibile dal client (per esempio quello esposto da un tunnel SSH).
+
+4. Nel terminale TEN controlla i log `[websocket_server] Received audio chunk`, `send_asr_result` di Deepgram (con testo, `start_ms` e `duration_ms`) e `prosody_features` del logger. Per verificare trascrizione e prosodia non serve Ollama; serve invece per provare l'interpretazione e la generazione della risposta.
+
 I messaggi JSON di percezione (per esempio `lrasd`, `engagement` o `head_pose`) vengono inoltrati intatti come JSON serializzato sulla porta dati TEN `unity_perception`; il loro `payload` può contenere la struttura definita dal mittente:
 
 ```json
@@ -112,7 +136,20 @@ La domanda deve inoltre essere interpretata dall'LLM come rivolta all'avatar (`a
 
 `response_generator_python` abbina `response_context` e `dialogue_decision` per `source_event_id`. Se la policy approva un'azione che richiede di parlare, chiede a Ollama una risposta concisa e la pubblica come `response_text`, visibile nel logger. Usa le proprietà `OLLAMA_BASE_URL` e `OLLAMA_MODEL` condivise con l'interprete. Questo passaggio produce solo testo: nel grafo attuale non è ancora collegato un TTS né l'output audio per Unity.
 
-Per abilitarlo, avvia Ollama e assicurati che il modello configurato sia già disponibile in Ollama. Le proprietà predefinite sono `OLLAMA_BASE_URL=http://127.0.0.1:11434` e `OLLAMA_MODEL=llama3.1`; puoi cambiarle nell'ambiente dell'app. L'API di chat usa il campo `format: "json"` ([documentazione Ollama](https://docs.ollama.com/api/chat)). Se Ollama non è raggiungibile, il modulo registra l'errore e non invia interpretazioni, goal observations o memory candidates; la trascrizione e gli aggiornamenti percettivi continuano a raggiungere il Dialogue Manager.
+Per usare questi moduli su Linux, installa Ollama e scarica il modello richiesto:
+
+```bash
+curl -fsSL https://ollama.com/install.sh | sh
+ollama pull llama3.1
+```
+
+Il primo `pull` scarica il modello. Verifica che sia disponibile con `ollama list`. L'installer può avviare Ollama come servizio; se il server non è già attivo, avvialo in un terminale e lascialo in esecuzione:
+
+```bash
+ollama serve
+```
+
+Avvia quindi l'app TEN in un altro terminale. Le proprietà predefinite sono `OLLAMA_BASE_URL=http://127.0.0.1:11434` e `OLLAMA_MODEL=llama3.1`; puoi cambiarle nell'ambiente dell'app. L'API di chat usa il campo `format: "json"` ([documentazione Ollama](https://docs.ollama.com/api/chat)). Se Ollama non è raggiungibile, il modulo registra l'errore e non invia interpretazioni, goal observations o memory candidates; la trascrizione e gli aggiornamenti percettivi continuano a raggiungere il Dialogue Manager. Per istruzioni di installazione aggiornate, consulta la [pagina ufficiale di Ollama per Linux](https://ollama.com/download/linux).
 
 ## Memory manager
 

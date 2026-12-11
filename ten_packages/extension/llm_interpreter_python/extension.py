@@ -779,6 +779,13 @@ class LLMInterpreterExtension(AsyncExtension):
             return default
 
     @staticmethod
+    def _dump(value: Any) -> str:
+        # Serialize nested TEN payloads consistently and reject non-standard NaN values.
+        return json.dumps(
+            value, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        )
+
+    @staticmethod
     def _required_string(payload: dict[str, Any], key: str) -> str:
         value = payload.get(key)
         if not isinstance(value, str) or not value.strip():
